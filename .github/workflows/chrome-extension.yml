@@ -1,0 +1,23 @@
+name: Package KPM Chrome Extension
+
+on:
+  workflow_dispatch:
+
+jobs:
+  package-extension:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Create extension ZIP
+        run: |
+          cd chrome-extension
+          zip -r ../KPM-Chrome-Extension.zip .
+
+      - name: Upload extension package
+        uses: actions/upload-artifact@v6
+        with:
+          name: KPM-Chrome-Extension
+          path: KPM-Chrome-Extension.zip
+          if-no-files-found: error
