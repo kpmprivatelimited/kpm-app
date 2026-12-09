@@ -18,15 +18,18 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # This repository currently stores index.html in its root.
-      # Capacitor expects the web assets inside the configured ./www folder.
-      - name: Prepare Capacitor web assets
+      # Capacitor app assets were uploaded to the repository root.
+      # Copy them into the folder expected by capacitor-assets.
+      - name: Prepare KPM branding and web assets
         run: |
-          mkdir -p www
+          mkdir -p assets www
+          cp icon-only.png assets/icon-only.png
+          cp splash.png assets/splash.png
+          cp icon-only.png icon.png
           cp index.html www/index.html
           if [ -f manifest.webmanifest ]; then cp manifest.webmanifest www/; fi
           if [ -f sw.js ]; then cp sw.js www/; fi
-          if [ -f icon.png ]; then cp icon.png www/; fi
+          cp icon.png www/icon.png
 
       - run: npm install
 
