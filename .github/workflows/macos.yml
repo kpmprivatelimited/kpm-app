@@ -1,0 +1,42 @@
+name: Build KPM for macOS
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Prepare KPM app files and Mac icon
+        run: |
+          mkdir -p www desktop
+          cp index.html www/index.html
+          if [ -f manifest.webmanifest ]; then cp manifest.webmanifest www/; fi
+          if [ -f sw.js ]; then cp sw.js www/; fi
+          cp main.js desktop/main.js
+          cp "KPM logo.png" desktop/icon.png
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build universal Mac app
+        run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload Mac build
+        uses: actions/upload-artifact@v6
+        with:
+          name: KPM-macOS
+          path: |
+            dist/*.dmg
+            dist/*.zip
+          if-no-files-found: error
