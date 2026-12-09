@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "KPM Private Limited",
+  "short_name": "KPM",
+  "version": "1.0.0",
+  "description": "Quick access to KPM coconut, copra and coconut oil store and customer support.",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "KPM Private Limited",
+    "default_popup": "popup.html"
+  }
+}
