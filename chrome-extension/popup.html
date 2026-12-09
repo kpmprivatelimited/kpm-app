@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KPM Private Limited</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="panel">
+    <header class="brand">
+      <div class="mark" aria-hidden="true">KPM</div>
+      <div><h1>KPM Private Limited</h1><p>Fresh Coconut · Copra · Coconut Oil</p></div>
+    </header>
+
+    <section class="store">
+      <h2>Your KPM Store</h2>
+      <p class="hint">Enter your live KPM website address once. The extension will remember it on this Chrome profile.</p>
+      <label for="storeUrl">KPM website address</label>
+      <input id="storeUrl" type="url" placeholder="https://your-kpm-store.example" autocomplete="url">
+      <button id="saveUrl" class="secondary" type="button">Save website address</button>
+      <p id="status" class="status" role="status" aria-live="polite">Website address not set yet.</p>
+      <button id="openStore" class="primary" type="button" disabled>Open KPM Store <span aria-hidden="true">↗</span></button>
+    </section>
+
+    <section class="links">
+      <h2>Quick contact</h2>
+      <a class="contact whatsapp" href="https://wa.me/919025945243" target="_blank" rel="noopener">Chat on WhatsApp <span>↗</span></a>
+      <a class="contact email" href="mailto:kpmprivatelimited@gmail.com">Email KPM <span>↗</span></a>
+    </section>
+    <footer>Official KPM quick-access extension</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
