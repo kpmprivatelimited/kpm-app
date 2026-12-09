@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "KPM Private Limited – Fresh Coconut, Copra & Coconut Oil",
+  "main": "desktop/main.js",
   "scripts": {
     "cap:add:android": "cap add android",
     "cap:add:ios": "cap add ios",
@@ -11,9 +12,9 @@
     "ios:open": "cap open ios",
     "assets": "capacitor-assets generate --iconBackgroundColor #fbf7ec --splashBackgroundColor #fbf7ec",
     "desktop": "electron desktop/main.js",
-    "dist:win": "electron-builder --win --x64 -c desktop/builder.json",
-    "dist:mac": "electron-builder --mac -c desktop/builder.json",
-    "dist:linux": "electron-builder --linux -c desktop/builder.json"
+    "dist:win": "electron-builder --win --x64 -c builder.json",
+    "dist:mac": "electron-builder --mac -c builder.json",
+    "dist:linux": "electron-builder --linux -c builder.json"
   },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
