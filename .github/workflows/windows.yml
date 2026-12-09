@@ -1,0 +1,44 @@
+name: Build KPM for Windows
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare KPM app files and Windows icon
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path www, desktop | Out-Null
+          Copy-Item index.html www/index.html
+          if (Test-Path manifest.webmanifest) { Copy-Item manifest.webmanifest www/ }
+          if (Test-Path sw.js) { Copy-Item sw.js www/ }
+          Copy-Item main.js desktop/main.js
+          Copy-Item "KPM logo.png" desktop/icon.png
+          python -m pip install --upgrade Pillow
+          python -c "from PIL import Image; im=Image.open('KPM logo.png').convert('RGBA'); im.save('desktop/icon.ico', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Windows installer and portable app
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: KPM-Windows
+          path: |
+            dist/*.exe
+          if-no-files-found: error
