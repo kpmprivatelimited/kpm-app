@@ -18,18 +18,18 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Capacitor app assets were uploaded to the repository root.
-      # Copy them into the folder expected by capacitor-assets.
+      # Use the uploaded KPM logo as the actual Android launcher icon source.
       - name: Prepare KPM branding and web assets
         run: |
           mkdir -p assets www
-          cp icon-only.png assets/icon-only.png
+          test -f "KPM logo.png"
+          cp "KPM logo.png" assets/icon.png
           cp splash.png assets/splash.png
-          cp icon-only.png icon.png
+          cp "KPM logo.png" icon.png
           cp index.html www/index.html
           if [ -f manifest.webmanifest ]; then cp manifest.webmanifest www/; fi
           if [ -f sw.js ]; then cp sw.js www/; fi
-          cp icon.png www/icon.png
+          cp "KPM logo.png" www/icon.png
 
       - run: npm install
 
