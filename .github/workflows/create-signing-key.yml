@@ -1,1 +1,47 @@
 
+name: Create Android Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate permanent KPM signing key
+        shell: bash
+        run: |
+          STORE_PASSWORD=$(openssl rand -hex 24)
+          KEY_PASSWORD="$STORE_PASSWORD"
+
+          keytool -genkeypair -v \
+            -keystore kpm-release-key.jks \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias kpm-release \
+            -keyalg RSA \
+            -keysize 4096 \
+            -validity 10000 \
+            -dname "CN=KPM Private Limited, OU=KPM, O=KPM Private Limited, L=Chennai, ST=Tamil Nadu, C=IN"
+
+          {
+            echo "## KPM Android Signing Key"
+            echo ""
+            echo "Save these passwords securely. Do not share them."
+            echo ""
+            echo "Alias: kpm-release"
+            echo ""
+            echo "Keystore password: $STORE_PASSWORD"
+            echo ""
+            echo "Key password: $KEY_PASSWORD"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload signing key
+        uses: actions/upload-artifact@v6
+        with:
+          name: KPM-signing-key
+          path: kpm-release-key.jks
+          retention-days: 1
