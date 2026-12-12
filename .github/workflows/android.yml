@@ -3,6 +3,9 @@ name: Build Android APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -18,7 +21,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Use the uploaded KPM logo as the actual Android launcher icon source.
       - name: Prepare KPM branding and web assets
         run: |
           mkdir -p assets www
@@ -46,14 +48,72 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build APK
+      - name: Configure permanent release signing
+        env:
+          KPM_KEYSTORE_BASE64: ${{ secrets.KPM_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KPM_KEYSTORE_BASE64"
+          echo "$KPM_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kpm-release-key.jks"
+          test -s "$RUNNER_TEMP/kpm-release-key.jks"
+
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          gradle = Path("android/app/build.gradle")
+          if not gradle.exists():
+              raise SystemExit("Expected android/app/build.gradle was not generated.")
+
+          text = gradle.read_text()
+          run_number = os.environ["GITHUB_RUN_NUMBER"]
+
+          text, count = re.subn(r'versionCode\\s+\\d+', f'versionCode {run_number}', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate versionCode in app/build.gradle.")
+
+          text, count = re.subn(r'versionName\\s+["\\'][^"\\']+["\\']', f'versionName "1.0.{run_number}"', text, count=1)
+          if count != 1:
+              raise SystemExit("Could not locate versionName in app/build.gradle.")
+
+          signing = """    signingConfigs {
+                  release {
+                      storeFile file(System.getenv("KPM_KEYSTORE_FILE"))
+                      storePassword System.getenv("KPM_KEYSTORE_PASSWORD")
+                      keyAlias System.getenv("KPM_KEY_ALIAS")
+                      keyPassword System.getenv("KPM_KEY_PASSWORD")
+                  }
+              }
+
+          """
+          marker = "    buildTypes {"
+          if marker not in text:
+              raise SystemExit("Could not locate buildTypes in app/build.gradle.")
+          text = text.replace(marker, signing + marker, 1)
+
+          match = re.search(r'(?m)^(\\s*)release\\s*\\{', text[text.find(marker):])
+          if not match:
+              raise SystemExit("Could not locate release build type.")
+          insert_at = text.find(marker) + match.end()
+          text = text[:insert_at] + "\\n            signingConfig signingConfigs.release" + text[insert_at:]
+
+          gradle.write_text(text)
+          print(f"Configured signed release APK version 1.0.{run_number} (versionCode {run_number}).")
+          PY
+
+      - name: Build signed release APK
+        env:
+          KPM_KEYSTORE_FILE: ${{ runner.temp }}/kpm-release-key.jks
+          KPM_KEYSTORE_PASSWORD: ${{ secrets.KPM_KEYSTORE_PASSWORD }}
+          KPM_KEY_ALIAS: ${{ secrets.KPM_KEY_ALIAS }}
+          KPM_KEY_PASSWORD: ${{ secrets.KPM_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
       - uses: actions/upload-artifact@v6
         with:
           name: KPM-android-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
