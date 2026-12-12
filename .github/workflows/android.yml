@@ -68,11 +68,11 @@ jobs:
           text = gradle.read_text()
           run_number = os.environ["GITHUB_RUN_NUMBER"]
 
-          text, count = re.subn(r'versionCode\\s+\\d+', f'versionCode {run_number}', text, count=1)
+          text, count = re.subn(r'versionCode\s+\d+', f'versionCode {run_number}', text, count=1)
           if count != 1:
               raise SystemExit("Could not locate versionCode in app/build.gradle.")
 
-          text, count = re.subn(r'versionName\\s+["\\'][^"\\']+["\\']', f'versionName "1.0.{run_number}"', text, count=1)
+          text, count = re.subn(r'versionName\s+"[^"]+"', f'versionName "1.0.{run_number}"', text, count=1)
           if count != 1:
               raise SystemExit("Could not locate versionName in app/build.gradle.")
 
@@ -91,11 +91,12 @@ jobs:
               raise SystemExit("Could not locate buildTypes in app/build.gradle.")
           text = text.replace(marker, signing + marker, 1)
 
-          match = re.search(r'(?m)^(\\s*)release\\s*\\{', text[text.find(marker):])
+          start = text.find(marker)
+          match = re.search(r'(?m)^(\s*)release\s*\{', text[start:])
           if not match:
               raise SystemExit("Could not locate release build type.")
-          insert_at = text.find(marker) + match.end()
-          text = text[:insert_at] + "\\n            signingConfig signingConfigs.release" + text[insert_at:]
+          insert_at = start + match.end()
+          text = text[:insert_at] + "\n            signingConfig signingConfigs.release" + text[insert_at:]
 
           gradle.write_text(text)
           print(f"Configured signed release APK version 1.0.{run_number} (versionCode {run_number}).")
