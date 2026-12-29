@@ -7,7 +7,7 @@ class Manifest(unittest.TestCase):
   self.tmp=tempfile.TemporaryDirectory();self.d=Path(self.tmp.name)
   self.apk=self.d/'fixture.apk';self.apk.write_bytes(b'fictional data, not APK')
   self.signer=self.d/'apksigner';self.aapt=self.d/'aapt'
-  self.signer.write_text('#!/bin/sh\nprintf "Signer #1 certificate SHA-256 digest: '+('a'*64)+'\\n"\n')
+  self.signer.write_text('#!/bin/sh\nprintf "Number of signers: 1\\nSigner #1 certificate SHA-256 digest: '+('a'*64)+'\\n"\n')
   self.aapt.write_text("#!/bin/sh\nprintf \"package: name='com.kpm.coconut' versionCode='32' versionName='1.0.32'\\n\"\n")
   for p in [self.signer,self.aapt]:p.chmod(0o700)
  def tearDown(self):self.tmp.cleanup()
@@ -24,5 +24,5 @@ class Manifest(unittest.TestCase):
  def test_bad_version(self):
   self.aapt.write_text("#!/bin/sh\nprintf \"package: name='com.kpm.coconut' versionCode='31' versionName='1.0.31'\\n\"\n");self.assertNotEqual(self.build().returncode,0)
  def test_multiple_signers(self):
-  self.signer.write_text('#!/bin/sh\nprintf "Signer #1 certificate SHA-256 digest: '+('a'*64)+'\\nSigner #2 certificate SHA-256 digest: '+('b'*64)+'\\n"\n');self.assertNotEqual(self.build().returncode,0)
+  self.signer.write_text('#!/bin/sh\nprintf "Number of signers: 1\\nSigner #1 certificate SHA-256 digest: '+('a'*64)+'\\nSigner #2 certificate SHA-256 digest: '+('b'*64)+'\\n"\n');self.assertNotEqual(self.build().returncode,0)
 if __name__=='__main__':unittest.main()

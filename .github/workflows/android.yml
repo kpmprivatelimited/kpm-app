@@ -119,7 +119,11 @@ jobs:
       - name: Generate verified APK candidate manifest (artifact only)
         run: |
           set -euo pipefail
-          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ] || [ ! -x "$tools/aapt" ]; then
+            sdkmanager "build-tools;35.0.0"
+          fi
+          "$tools/apksigner" version
           test -x "$tools/apksigner"
           test -x "$tools/aapt"
           shopt -s nullglob
