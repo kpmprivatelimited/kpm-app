@@ -1,4 +1,8 @@
 node_modules
 dist
-android
-ios
+/android/
+/ios/
+
+www/
+release-candidate/
+__pycache__/

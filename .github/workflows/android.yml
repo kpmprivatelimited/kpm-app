@@ -28,7 +28,7 @@ jobs:
           cp "KPM logo.png" assets/icon.png
           cp splash.png assets/splash.png
           cp "KPM logo.png" icon.png
-          cp index.html www/index.html
+          python3 scripts/prepare-android-web.py
           if [ -f manifest.webmanifest ]; then cp manifest.webmanifest www/; fi
           if [ -f sw.js ]; then cp sw.js www/; fi
           cp "KPM logo.png" www/icon.png
@@ -37,6 +37,9 @@ jobs:
 
       - name: Add Android platform
         run: npx cap add android
+
+      - name: Add scoped native update bridge
+        run: python3 scripts/prepare-android-update.py
 
       - name: Add microphone permissions for voice calls
         run: |
@@ -113,8 +116,21 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
 
+      - name: Generate verified APK candidate manifest (artifact only)
+        run: |
+          set -euo pipefail
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -x "$tools/apksigner"
+          test -x "$tools/aapt"
+          shopt -s nullglob
+          apks=(android/app/build/outputs/apk/release/*.apk)
+          test "${#apks[@]}" -eq 1
+          python3 scripts/generate-update-manifest.py --apk "${apks[0]}" \
+            --apksigner "$tools/apksigner" --aapt "$tools/aapt" \
+            --version-code "$GITHUB_RUN_NUMBER" --source-commit "$GITHUB_SHA" --out release-candidate
+
       - uses: actions/upload-artifact@v6
         with:
           name: KPM-android-apk
-          path: android/app/build/outputs/apk/release/*.apk
+          path: release-candidate/*
           if-no-files-found: error

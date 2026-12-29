@@ -1,0 +1,10 @@
+.kpm-update-trigger{position:fixed;bottom:1rem;left:1rem;z-index:90;border:1px solid #a8b9aa;border-radius:999px;background:#fff;color:#174d33;font:600 .85rem system-ui;padding:.55rem .85rem;box-shadow:0 2px 12px #0002}
+.kpm-update-dialog{width:min(90vw,29rem);padding:1.5rem;border:1px solid #b8cbbb;border-radius:16px;color:#163222;background:#fff;font:normal 1rem/1.5 system-ui;box-shadow:0 12px 60px #0004}
+.kpm-update-dialog::backdrop{background:#102a20aa}
+.kpm-update-dialog h2{margin:0 0 .75rem;font-weight:700;font-size:1.35rem}
+.kpm-update-dialog p{margin:.65rem 0;overflow-wrap:anywhere}
+.kpm-update-actions{display:flex;gap:.55rem;flex-wrap:wrap;margin-top:1.2rem}
+.kpm-update-actions button{border:1px solid #2c684b;border-radius:.5rem;padding:.65rem .85rem;font:600 .9rem system-ui;background:#fff;color:#174d33}
+.kpm-update-actions #kpm-update-now{background:#174d33;color:#fff}
+.kpm-update-dialog [hidden]{display:none!important}
+.kpm-update-dialog button:focus-visible,.kpm-update-trigger:focus-visible{outline:3px solid #ca8c14;outline-offset:3px}

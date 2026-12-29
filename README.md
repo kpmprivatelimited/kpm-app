@@ -49,3 +49,6 @@ Chrome users can simply install the PWA (step 1). A Web Store listing is only ne
 Notes
 - Logo in the site is 160 px, so app icons are slightly soft. Put a 1024×1024 logo at `resources/icon.png`, `desktop/icon.png`, `www/icons/*` for crisp icons.
 - Google fonts load online; the app needs internet anyway (orders/products come from your Google Sheet).
+
+## Android update candidate (not published)
+The Android-only signed-release update flow is staged in this source. See [Android update acceptance and manual release gates](docs/ANDROID-UPDATE.md) and [pinned Marketplace sync audit](docs/PORTAL-SYNC.md). This does not change the current live app or website.

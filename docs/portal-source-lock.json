@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "repository": "kpmprivatelimited/KPM-design",
+  "commit": "7c70d83319f34db5fe390e6170270967308332bc",
+  "purpose": "review-only candidate inventory; not release approved",
+  "files": [
+    {
+      "path": "assets/DMSans_400Regular.woff",
+      "blob": "3c1a20001f626d52c6872b3cd2907a5a3e0bb97b"
+    },
+    {
+      "path": "assets/DMSans_700Bold.woff",
+      "blob": "de8fc292f38209ddfcc6874bcccf6c2e70f6800b"
+    },
+    {
+      "path": "assets/categories/01-coconut.webp",
+      "blob": "f6019cf4ff2615e87cc73545852e240bf0ebcb41"
+    },
+    {
+      "path": "assets/categories/02-fashion-clothing.webp",
+      "blob": "398c2bb6fa9846cd566563f6256274ec870a9b37"
+    },
+    {
+      "path": "assets/categories/03-electronics.webp",
+      "blob": "cf1639e7f1a63f1d37e4b555232c969b60b374d4"
+    },
+    {
+      "path": "assets/categories/04-home-kitchen.webp",
+      "blob": "7bb6642814afb971174fad346a83a1ccbf8e4aeb"
+    },
+    {
+      "path": "assets/categories/05-grocery-food.webp",
+      "blob": "da5fe99901a08f433be28d0564eb70a3dfa8649d"
+    },
+    {
+      "path": "assets/categories/06-beauty-personal-care.webp",
+      "blob": "71123f6a9a1800d11d64926978f69e7d33027249"
+    },
+    {
+      "path": "assets/categories/07-furniture-home-decor.webp",
+      "blob": "c896abb6606e013c02f4924fd16023da434e83e5"
+    },
+    {
+      "path": "assets/categories/08-accessories.webp",
+      "blob": "e49c5caf6332dd70b43857af8950e00861df2558"
+    },
+    {
+      "path": "assets/categories/09-sports-fitness.webp",
+      "blob": "64a828fb7b2c0b40de75d49f31cbc2dc57706e51"
+    },
+    {
+      "path": "assets/categories/10-baby-kids.webp",
+      "blob": "ce5f5fc645c95859e27b89f71c7bdd9f53e442b2"
+    },
+    {
+      "path": "assets/categories/11-toys-games.webp",
+      "blob": "3a920fbfced233aa1b5d3b1e3243bf34e3eb05d6"
+    },
+    {
+      "path": "assets/categories/12-books-stationery.webp",
+      "blob": "a2e6aa2f3fcdf467c5db1ad987213306c08ef377"
+    },
+    {
+      "path": "assets/categories/13-automotive.webp",
+      "blob": "30494ccd32da6babc8e3e164cb318435ad7a908a"
+    },
+    {
+      "path": "assets/categories/14-hardware-electrical.webp",
+      "blob": "fb3ae4e3508b2b9a728b8df6cee8773d92a68005"
+    },
+    {
+      "path": "assets/categories/15-home-cleaning.webp",
+      "blob": "1dfa3e02433e6e32955d9e51a0ce076b7fac2329"
+    },
+    {
+      "path": "assets/categories/16-jewellery.webp",
+      "blob": "dbdd162fc2d866dd3aa492c2f7ecd84af84fa70b"
+    },
+    {
+      "path": "assets/categories/17-health-wellness.webp",
+      "blob": "a756bab74f18ad6bba9f85b7b26945395c09bcd0"
+    },
+    {
+      "path": "assets/categories/18-pet-supplies.webp",
+      "blob": "4962e8a80f8b95dab80568fbdf9b212a6cb58137"
+    },
+    {
+      "path": "assets/categories/19-garden-outdoor.webp",
+      "blob": "7caf2acc974735e43dc2ec9ac5df289b43ef174b"
+    },
+    {
+      "path": "assets/categories/20-gifts-festival.webp",
+      "blob": "10bbaa2b1a3efafd3558376dc17abd90ddd3d814"
+    },
+    {
+      "path": "assets/categories/21-kpm-naturals.webp",
+      "blob": "d1e8838811d4aaacf7176e7ba25a874c0f8f388a"
+    },
+    {
+      "path": "assets/categories/small/01-coconut.webp",
+      "blob": "e1efb30582c051e91a3e4f80101c2406fac0a506"
+    },
+    {
+      "path": "assets/categories/small/02-fashion-clothing.webp",
+      "blob": "f58ee19bb7a647b9f3b532982d7027b900f1633c"
+    },
+    {
+      "path": "assets/categories/small/03-electronics.webp",
+      "blob": "3c9eae7725ebda414b1b808ff1661e3cf16d7dcc"
+    },
+    {
+      "path": "assets/categories/small/04-home-kitchen.webp",
+      "blob": "adb67f9ac0b36a8f6c65db5a8f0fbc93fe890d05"
+    },
+    {
+      "path": "assets/categories/small/05-grocery-food.webp",
+      "blob": "68dc4a400646a141c9669305d59e7e6e34c2d749"
+    },
+    {
+      "path": "assets/categories/small/06-beauty-personal-care.webp",
+      "blob": "c5e2d04df4ba8dd2fa32d264ff011da008b74ba2"
+    },
+    {
+      "path": "assets/categories/small/07-furniture-home-decor.webp",
+      "blob": "fb1f6b8fbd468f770f1cbe78f11b9859082ef5a8"
+    },
+    {
+      "path": "assets/categories/small/08-accessories.webp",
+      "blob": "edcc08a2be6bfd46f670358b8755805372841cb0"
+    },
+    {
+      "path": "assets/categories/small/09-sports-fitness.webp",
+      "blob": "45e88e0ab62f963190b80cc25017d31a94df04d8"
+    },
+    {
+      "path": "assets/categories/small/10-baby-kids.webp",
+      "blob": "2ab6822ca95c7a9803a80441b007dd3ba690b055"
+    },
+    {
+      "path": "assets/categories/small/11-toys-games.webp",
+      "blob": "ad61d3d206e6a83b0f2a0dcf65f0d348e93cdc92"
+    },
+    {
+      "path": "assets/categories/small/12-books-stationery.webp",
+      "blob": "fdb92037281f8098c83d97aade47b488971a49cc"
+    },
+    {
+      "path": "assets/categories/small/13-automotive.webp",
+      "blob": "3eff5829d139fcfbb215f361de25539c21e15c5c"
+    },
+    {
+      "path": "assets/categories/small/14-hardware-electrical.webp",
+      "blob": "5cab7f7bbc96a654c7977b40732e8af9197fea25"
+    },
+    {
+      "path": "assets/categories/small/15-home-cleaning.webp",
+      "blob": "69f4e7aaf5443262b75536addf518d016d4a7ee4"
+    },
+    {
+      "path": "assets/categories/small/16-jewellery.webp",
+      "blob": "6de02884593309ad7bd182a9706157be8c40fdb0"
+    },
+    {
+      "path": "assets/categories/small/17-health-wellness.webp",
+      "blob": "386e69b2472ce5130fa41ffb6bd98aab7ea02e77"
+    },
+    {
+      "path": "assets/categories/small/18-pet-supplies.webp",
+      "blob": "4363ed2c4f8021a7a12f55090e87afa3ba671fa4"
+    },
+    {
+      "path": "assets/categories/small/19-garden-outdoor.webp",
+      "blob": "20d86f374d50424a1b1b3fe31dd2731d5b117819"
+    },
+    {
+      "path": "assets/categories/small/20-gifts-festival.webp",
+      "blob": "cd9841bdfaf1dfe6869b440c78c5ce48d0c151ee"
+    },
+    {
+      "path": "assets/categories/small/21-kpm-naturals.webp",
+      "blob": "e6f67d4a57d0331abddc66bccc4ce4379e7380be"
+    },
+    {
+      "path": "assets/customer-site-redesign.css",
+      "blob": "c3c6e37a1e35cddb212cf0f4d5d679ef4fb2fbba"
+    },
+    {
+      "path": "assets/invoice-draft.js",
+      "blob": "ab643f0377726d531485a7a7fa62e1d1cbea677a"
+    },
+    {
+      "path": "assets/invoice-profile.js",
+      "blob": "500be220789c197415bf64fa673aed36c6114691"
+    },
+    {
+      "path": "assets/kpm-account-v3.css",
+      "blob": "9886f2ab561d0708bbdc1f4c7785e1c97b63890e"
+    },
+    {
+      "path": "assets/kpm-address.css",
+      "blob": "37d3ff49f896273d837b60fea3cb06ef8dfc46ec"
+    },
+    {
+      "path": "assets/kpm-address.js",
+      "blob": "7614f9b5748e518f79d98a99bf87752947941469"
+    },
+    {
+      "path": "assets/kpm-attachment-viewer.mjs",
+      "blob": "bd93feb0a96290c7f583519b435e2030dcec58b0"
+    },
+    {
+      "path": "assets/kpm-brand-animated.svg",
+      "blob": "95ab62d5b43367a32e54435c3a8cb9fc494f3d74"
+    },
+    {
+      "path": "assets/kpm-brand-icon.svg",
+      "blob": "f7065e511640ff89afdfd64c795eab7f7b400ef7"
+    },
+    {
+      "path": "assets/kpm-brand-static.svg",
+      "blob": "a48198ba335b2bc60abb66ee32f21ca1d1dacbc1"
+    },
+    {
+      "path": "assets/kpm-brand.css",
+      "blob": "4f4d6b26cbcdfd86fb34dc81fb86e855f5508016"
+    },
+    {
+      "path": "assets/kpm-care-icons.svg",
+      "blob": "5a57c25a3890f012bee509549ec552a44bbeb05c"
+    },
+    {
+      "path": "assets/kpm-care.css",
+      "blob": "704ae4408e84036b2288acf31737f38197934ca9"
+    },
+    {
+      "path": "assets/kpm-catalogue.js",
+      "blob": "d44f7d7c6daa7c0948bdba3eda64228c0852fc68"
+    },
+    {
+      "path": "assets/kpm-category-art.js",
+      "blob": "bc27e7e27b1511abe755320be75f952188ca25fd"
+    },
+    {
+      "path": "assets/kpm-category-motion.js",
+      "blob": "327712a0414a497129eac5a4119e99a3e79cc503"
+    },
+    {
+      "path": "assets/kpm-incoming.mp3",
+      "blob": "955030ac0ab9471b42c0271c017783918e123de9"
+    },
+    {
+      "path": "assets/kpm-invoice-logo.webp",
+      "blob": "3f3f4d1a994823e2d921b866ed84635c00484488"
+    },
+    {
+      "path": "assets/kpm-login.js",
+      "blob": "733ebf4d40fbceca0e4753070c231395427e4348"
+    },
+    {
+      "path": "assets/kpm-marketplace-hero.webp",
+      "blob": "453ff961e508117fe26933f6496f85158fd62ec7"
+    },
+    {
+      "path": "assets/kpm-marketplace-motion.mp4",
+      "blob": "0cc42bc9c77a89d0946d88d5e73a6a0f79ed0d1c"
+    },
+    {
+      "path": "assets/kpm-marketplace-poster.jpg",
+      "blob": "a86e1659eeebfdc3f0543253178b952be6aa0bd0"
+    },
+    {
+      "path": "assets/kpm-outgoing.mp3",
+      "blob": "17a06f4b3df2f2a657d9346a2f4a2796c3cb9d23"
+    },
+    {
+      "path": "assets/kpm-planned-catalogue.js",
+      "blob": "c23d600ce380044cc145598d32248b955e9651e1"
+    },
+    {
+      "path": "assets/kpm-storefront-banner.png",
+      "blob": "b214f4e08c6c7e2345c3b773bb1158dc898b6100"
+    },
+    {
+      "path": "assets/kpm-support.js",
+      "blob": "dd46aabf6b0c506b22a821bb23011f9c83e6fc30"
+    },
+    {
+      "path": "assets/kpm-waiting.mp3",
+      "blob": "eb72c5c462cf62565c9bfbc3493390dd2112c8e8"
+    },
+    {
+      "path": "assets/kpm-waiting17.mp3",
+      "blob": "142194030f928ea8ecbf6938f96f157f802c745c"
+    },
+    {
+      "path": "assets/kpm.css",
+      "blob": "9ba1fa8e2542de84bdc8859a52d22aa82cbf16f7"
+    },
+    {
+      "path": "assets/live-commerce.js",
+      "blob": "f960a78a89faa5bd1896aebcd92ec620caf2d975"
+    },
+    {
+      "path": "assets/marketplace-hero-motion.css",
+      "blob": "1e77074fa0856ba667b36a165f9ff449495b8ee2"
+    },
+    {
+      "path": "assets/marketplace-hero-motion.js",
+      "blob": "4968aef5fbbe87d6d0cf890896f18b206bcc8376"
+    },
+    {
+      "path": "assets/marketplace-redesign.css",
+      "blob": "b8ce94d7f0e61de928c24a970f3cc00a1f32af8f"
+    },
+    {
+      "path": "assets/naturals-coconut-oil.webp",
+      "blob": "6b42878450725bcc2c896590712c461d83fe0f65"
+    },
+    {
+      "path": "assets/naturals-copra.webp",
+      "blob": "ed34d8809c691bd55c5d77dd663ecfeb513d606d"
+    },
+    {
+      "path": "assets/naturals-fresh-coconut.webp",
+      "blob": "abbcb2b245bf788d6f8ba14476f23d8be3913f01"
+    },
+    {
+      "path": "assets/naturals-slideshow.css",
+      "blob": "70b278b84dd49ed80cf3097ab1fac97d1f200feb"
+    },
+    {
+      "path": "assets/naturals-slideshow.js",
+      "blob": "5e2a7db92431224518fd9dba213fc6e60fbabfd1"
+    },
+    {
+      "path": "assets/order-progress.css",
+      "blob": "74812b1b2eaeb66f90b576d50f05723a72238853"
+    },
+    {
+      "path": "assets/order-progress.js",
+      "blob": "83d5cdfee9e8a24d908d435a15bc7045dda19d08"
+    },
+    {
+      "path": "assets/payment-receipt.js",
+      "blob": "86a96021ee591a5579ccc32d778266ab0cf58a3f"
+    },
+    {
+      "path": "assets/portals.css",
+      "blob": "a8a7f099bff82dc613effe5da4570e0e186b6224"
+    },
+    {
+      "path": "assets/portals.js",
+      "blob": "e59773d5f197cbaa28c190dc3d9681b12db9cff4"
+    },
+    {
+      "path": "assets/product-review.css",
+      "blob": "94ccffe0f13a4d44f73e191174f5493ebc05dedd"
+    },
+    {
+      "path": "assets/promotions.css",
+      "blob": "108f6ea718618a39d770cc0d473b736a10bbed1a"
+    },
+    {
+      "path": "assets/review-photos.css",
+      "blob": "b653a9913727e4d8579f491e3f3e613863baf49c"
+    },
+    {
+      "path": "assets/store.js",
+      "blob": "d78a9bd551b7940d6d514ed96c8b37cbc94a18a2"
+    },
+    {
+      "path": "assets/storefront-licenses.txt",
+      "blob": "2c10a83a38f3f7f5241d80c7efd00f2c708a40f0"
+    },
+    {
+      "path": "assets/storefront.css",
+      "blob": "9afd93c4e0582f0d224c47e06efc55a20e88bf68"
+    },
+    {
+      "path": "assets/vendor/pdfjs/LICENSE",
+      "blob": "f433b1a53f5b830a205fd2df78e2b34974656c7b"
+    },
+    {
+      "path": "assets/vendor/pdfjs/NOTICE.txt",
+      "blob": "3fcc43c84cc2c13ca1eb3d4848869ff7d327fcfb"
+    },
+    {
+      "path": "assets/vendor/pdfjs/pdf.min.mjs",
+      "blob": "936e71c4c0ddf42abb5aa7933675b4f7315c008a"
+    },
+    {
+      "path": "assets/vendor/pdfjs/pdf.worker.min.mjs",
+      "blob": "c6aee3edf1c918d0c53dd2664822fdf07cb95577"
+    },
+    {
+      "path": "customer/checkout/index.html",
+      "blob": "2d00f16e33331f43767c530fbdadc27a09a61f63"
+    },
+    {
+      "path": "customer/index.html",
+      "blob": "9776c99d76c92788ce52829fecf92ec36831b811"
+    },
+    {
+      "path": "customer/login/index.html",
+      "blob": "6eae4a669438e0043646488afe63b27271104f46"
+    },
+    {
+      "path": "index.html",
+      "blob": "f76c1a4922dd4d24e5a4e43ef9741e921c7ec9ef"
+    }
+  ]
+}
