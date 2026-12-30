@@ -83,7 +83,7 @@ jobs:
             assert x['name'] in expected and x['state']=='uploaded'
             digest,n=expected.pop(x['name']);assert x['digest']=='sha256:'+digest
             assert n is None or x['size']==n
-            assert x['browser_download_url']==f'https://github.com/{repo}/releases/download/{tag}/{x["name"]}'
+            if published: assert x['browser_download_url']==f'https://github.com/{repo}/releases/download/{tag}/{x["name"]}'
            assert not expected
           def tag_source(tag,sha):
            ref=json.loads(run('gh','api',f'repos/{repo}/git/ref/tags/{tag}'))['object']
