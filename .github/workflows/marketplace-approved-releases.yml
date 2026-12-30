@@ -18,6 +18,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Verify install and in-place update on a disposable Android emulator when KVM is available
         shell: bash
         run: |
@@ -29,11 +33,22 @@ jobs:
           sudo chmod a+rw /dev/kvm
           mkdir -p "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
           gh run download 52670016425 --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/old"
-          gh run download 52677215073 --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/new"
+          gh run download 52678201190 --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/new"
           echo "47acaaaff08c3aaa4d3d8c37427d653adbc0a2f515bf3900a4fdd8764d8f7e11  $RUNNER_TEMP/old/KPM-marketplace-release.apk" | sha256sum -c -
-          echo "26f9ca48c364bd27abecef66e919fb77118f13ac74a7bcb1890ff0b5d7721a60  $RUNNER_TEMP/new/KPM-marketplace-release.apk" | sha256sum -c -
-          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | avdmanager create avd --force --name kpm-release-test --package "system-images;android-35;google_apis;x86_64" --device "pixel_2"
+          echo "cf55492209438ac876faa4cc561fa5a74c34a421e1e34c69b536178fdde230ac  $RUNNER_TEMP/new/KPM-marketplace-release.apk" | sha256sum -c -
+          export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          manager="$(command -v sdkmanager || true)"
+          if [ -z "$manager" ] && [ -d "$ANDROID_HOME/cmdline-tools" ]; then manager="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -n1)"; fi
+          if [ -z "$manager" ]; then
+            echo "::warning::Hosted Android SDK manager unavailable; no emulator was launched; physical test still required."
+            exit 0
+          fi
+          if ! "$manager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"; then
+            echo "::warning::Hosted emulator SDK provisioning failed before any app test; physical test still required."
+            exit 0
+          fi
+          echo no | "$(dirname "$manager")/avdmanager" create avd --force --name kpm-release-test --package "system-images;android-35;google_apis;x86_64" --device "pixel_2"
           "$ANDROID_HOME/emulator/emulator" -avd kpm-release-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
           trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
           timeout 360 adb wait-for-device
@@ -47,7 +62,7 @@ jobs:
           adb shell dumpsys package com.kpm.marketplace | grep -F "versionCode=14"
           before=$(adb shell dumpsys package com.kpm.marketplace | grep -m1 'firstInstallTime=' | tr -d '\r')
           adb install -r "$RUNNER_TEMP/new/KPM-marketplace-release.apk"
-          adb shell dumpsys package com.kpm.marketplace | grep -F "versionCode=16"
+          adb shell dumpsys package com.kpm.marketplace | grep -F "versionCode=17"
           after=$(adb shell dumpsys package com.kpm.marketplace | grep -m1 'firstInstallTime=' | tr -d '\r')
           test -n "$before" && test "$before" = "$after"
           adb shell am start -W -n com.kpm.marketplace/.MainActivity
@@ -71,22 +86,31 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Verify exact signed builds and publish approved version tags
         shell: bash
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, pathlib, subprocess, hashlib, os, re, time
+          import json, pathlib, subprocess, hashlib, os, re, time, urllib.request
           repo=os.environ['GITHUB_REPOSITORY']; assert repo=='kpmprivatelimited/kpm-app'
           root=pathlib.Path(os.environ['RUNNER_TEMP'])/'marketplace-approved'; root.mkdir(exist_ok=True)
           signer='c2a9c776b614372455aa7f65a1f7a20267338fec1cc1e2773c3230d1b1a5a870'
-          tools=pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
-          if not (tools/'apksigner').is_file(): subprocess.check_call(['sdkmanager','build-tools;35.0.0'])
+          tools=pathlib.Path(os.environ.get('ANDROID_HOME','/usr/local/lib/android/sdk'))/'build-tools'/'35.0.0'
+          if not (tools/'apksigner').is_file():
+           sdk=root/'android-verify-tools';sdk.mkdir(exist_ok=True);pack=sdk/'build-tools.zip'
+           urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r35_linux.zip',pack)
+           assert hashlib.sha256(pack.read_bytes()).hexdigest()=='bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88'
+           subprocess.check_call(['unzip','-q',str(pack),'-d',str(sdk)]);tools=sdk/'android-15'
           plan=[
            (13,52668226816,'d4eed28cb1eb412857b1bcf851db9c6168649dd5','f07c357eb64179cb736cfcc8a80776e9eca5dd24b1dfc68a099541d3cf3f5faf','ff8bef9aa06ddf540b44ac68d04874a0a371b4921671fcd1177ab4e0b1f08148',3477255,True),
            (14,52670016425,'aeb222314d43192d128753cd71a007725ad39d21','47acaaaff08c3aaa4d3d8c37427d653adbc0a2f515bf3900a4fdd8764d8f7e11','1072e16c966c080088a53e4ef11e75a6c5f08e588c5ea34b1496f2405505366d',3477657,True),
            (15,52676397241,'7cb81560ff8a550e0d1f5d0d8ef3d61e04e3354f','9cf945bee9eba93a5631828426f7254b388bba869280912989072def6faa4cf3','d6fb1892afca57662f0c5d83b22c93a836fc1c6e111c12fffa5cee9ddc7027f3',3419419,True),
-           (16,52677215073,'af624977454b916b150d9ed157d4fecedef7b1dc','26f9ca48c364bd27abecef66e919fb77118f13ac74a7bcb1890ff0b5d7721a60','6f30d2e50a92f23c1d125dff498e56d2cedf8d1aa5cba305354be4fea57260ea',3423285,False)]
+           (16,52677215073,'af624977454b916b150d9ed157d4fecedef7b1dc','26f9ca48c364bd27abecef66e919fb77118f13ac74a7bcb1890ff0b5d7721a60','6f30d2e50a92f23c1d125dff498e56d2cedf8d1aa5cba305354be4fea57260ea',3423285,True),
+           (17,52678201190,'1aba54dc0a001c3edb29e5968810e100ef02a8a6','cf55492209438ac876faa4cc561fa5a74c34a421e1e34c69b536178fdde230ac','206362cf902c19088981474c368f847a126e521b5034722c6211131167f071ec',3423778,False)]
           def run(*args): return subprocess.check_output(args,text=True)
           def command(*args): subprocess.check_call(args)
           def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -135,7 +159,7 @@ jobs:
            tag=f'marketplace-archive-v{version}' if archive else f'marketplace-v{version}'
            r=release(tag)
            if r is None:
-            notes=('Historical signed build, retained for version history only. Not a Marketplace automatic update.' if archive else 'Current Marketplace Android release. Live website inside app; native update Settings available after verified KPM login. Same signed package, in-place Android update; user confirmation required. Physical phone acceptance remains.')
+            notes=('Historical signed build, retained for version history only. Not a Marketplace automatic update.' if archive else 'Current Marketplace Android release. Live website inside app; native update Settings available after verified KPM login. Same signed package, in-place Android update; OS confirmation required. Finish checkout, clear cart and pending payment before updates. Physical phone acceptance remains.')
             notes+=f'\n\nSource commit: {source}\nBuild {runid}\nAPK SHA-256: {apksha}'
             args=['gh','release','create',tag,str(apk),str(meta),'--repo',repo,'--target',source,'--draft','--title',f'KPM Marketplace {version} '+('archive' if archive else 'Android update'),'--notes',notes]
             if archive:args+=['--prerelease']
