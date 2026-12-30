@@ -1,15 +1,15 @@
-package com.kpm.coconut;
+package com.kpm.marketplace;
 import org.json.JSONObject;
 import org.json.JSONArray;
 import java.nio.charset.StandardCharsets;
-import static com.kpm.coconut.KpmReleasePolicy.*;
+import static com.kpm.marketplace.KpmReleasePolicy.*;
 
 public class KpmReleasePolicyTest {
-  static final String A="a".repeat(64), B="b".repeat(64);
+  static final String A=EXPECTED_SIGNER, B="b".repeat(64);
   static int n=0;
   static JSONObject installed(int code) throws Exception { return new JSONObject().put("appId",ID).put("channel",CHANNEL).put("versionCode",code).put("versionName","1.0."+code).put("signingCertSha256",A); }
   static JSONObject manifest(int code) throws Exception {
-    String v="1.0."+code,tag="v"+v;
+    String v="1.0."+code,tag="marketplace-v"+v;
     return new JSONObject().put("schema",1).put("appId",ID).put("channel",CHANNEL).put("releaseTag",tag).put("versionCode",code).put("versionName",v).put("sourceCommit","c".repeat(40)).put("apkName",APK).put("apkUrl",url(tag,APK)).put("apkSize",1024).put("apkSha256",B).put("signingCertSha256",A);
   }
   static byte[] bytes(JSONObject m){return m.toString().getBytes(StandardCharsets.UTF_8);}

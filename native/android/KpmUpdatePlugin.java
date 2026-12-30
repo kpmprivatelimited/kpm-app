@@ -1,4 +1,4 @@
-package com.kpm.coconut;
+package com.kpm.marketplace;
 
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -22,7 +22,7 @@ import java.util.Locale;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import static com.kpm.coconut.KpmReleasePolicy.*;
+import static com.kpm.marketplace.KpmReleasePolicy.*;
 
 /** Fixed, read-only GitHub APK channel. No arbitrary URL or installer permission. */
 @CapacitorPlugin(name = "KpmUpdate")
@@ -44,6 +44,7 @@ public class KpmUpdatePlugin extends Plugin {
         String installer=Build.VERSION.SDK_INT>=30?pm.getInstallSourceInfo(p.packageName).getInstallingPackageName():pm.getInstallerPackageName(p.packageName);
         // Reject direct APK updates for Google Play-managed installations.
         String channel="com.android.vending".equals(installer)?"play":CHANNEL;
+        require(EXPECTED_SIGNER.equals(sha(cert[0].toByteArray())),"Unexpected installed signing identity.");
         return new JSONObject().put("appId",p.packageName).put("versionCode",code).put("versionName",p.versionName).put("signingCertSha256",sha(cert[0].toByteArray())).put("channel",channel);
     }
     @PluginMethod public void installed(PluginCall call){

@@ -1,4 +1,4 @@
-package com.kpm.coconut;
+package com.kpm.marketplace;
 import java.security.MessageDigest;
 import java.util.Locale;
 import java.nio.charset.StandardCharsets;
@@ -6,10 +6,11 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 /** Deterministic release policy: separately testable on JVM with synthetic fixtures. */
 final class KpmReleasePolicy {
-    static final String ID="com.kpm.coconut", CHANNEL="github-apk";
+    static final String ID="com.kpm.marketplace", CHANNEL="marketplace-apk";
     static final String REPO="kpmprivatelimited/kpm-app";
     static final String LATEST="https://api.github.com/repos/"+REPO+"/releases/latest";
-    static final String MANIFEST="kpm-android-update.json", APK="KPM-android-release.apk";
+    static final String MANIFEST="kpm-marketplace-update.json", APK="KPM-marketplace-release.apk";
+    static final String EXPECTED_SIGNER="c2a9c776b614372455aa7f65a1f7a20267338fec1cc1e2773c3230d1b1a5a870";
     static class Refused extends Exception { Refused(String s){super(s);} }
     static void require(boolean ok, String msg) throws Refused { if(!ok)throw new Refused(msg); }
     static String sha(byte[] b) throws Exception {
@@ -38,7 +39,7 @@ final class KpmReleasePolicy {
 
     static JSONObject[] select(JSONObject release) throws Exception {
         require(flag(release,"immutable",true)&&flag(release,"draft",false)&&flag(release,"prerelease",false),"No immutable stable update published.");
-        String tag=str(release,"tag_name");require(tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+"),"Invalid release tag.");
+        String tag=str(release,"tag_name");require(tag.matches("marketplace-v[0-9]+\\.[0-9]+\\.[0-9]+"),"Invalid release tag.");
         require(("https://github.com/"+REPO+"/releases/tag/"+tag).equals(str(release,"html_url")),"Untrusted release.");
         JSONArray assets=release.getJSONArray("assets");
         JSONObject meta=asset(assets,MANIFEST,tag),apk=asset(assets,APK,tag);
@@ -52,10 +53,10 @@ final class KpmReleasePolicy {
         require(integer(m,"schema")==1&&ID.equals(str(m,"appId"))&&CHANNEL.equals(str(m,"channel"))&&tag.equals(str(m,"releaseTag")),"Unsupported update manifest.");
         long code=integer(m,"versionCode"),size=integer(m,"apkSize");
         String version=str(m,"versionName"),hash=str(m,"apkSha256"),cert=str(m,"signingCertSha256");
-        require(code>0&&code<=2100000000L&&version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")&&tag.equals("v"+version)&&version.equals("1.0."+code),"Invalid release version.");
+        require(code>0&&code<=2100000000L&&version.matches("[0-9]+\\.[0-9]+\\.[0-9]+")&&tag.equals("marketplace-v"+version)&&version.equals("1.0."+code),"Invalid release version.");
         require(str(m,"sourceCommit").matches("[0-9a-f]{40}"),"Invalid source revision.");
         require(APK.equals(str(m,"apkName"))&&url(tag,APK).equals(str(m,"apkUrl"))&&validHash(hash)&&validHash(cert)&&size>0&&size<=500_000_000&&size==integer(apk,"size")&&("sha256:"+hash).equals(str(apk,"digest")),"APK metadata mismatch.");
-        require(cert.equals(str(installed,"signingCertSha256")),"Release signing certificate does not match this installed build.");
+        require(EXPECTED_SIGNER.equals(cert)&&cert.equals(str(installed,"signingCertSha256")),"Release signing certificate does not match this installed build.");
         require(code>=previous,"Older release metadata blocked.");
         if(code<integer(installed,"versionCode"))throw new Refused("Published release is older than installed build; downgrade blocked.");
         if(code==integer(installed,"versionCode")){

@@ -8,3 +8,9 @@
 .kpm-update-actions #kpm-update-now{background:#174d33;color:#fff}
 .kpm-update-dialog [hidden]{display:none!important}
 .kpm-update-dialog button:focus-visible,.kpm-update-trigger:focus-visible{outline:3px solid #ca8c14;outline-offset:3px}
+
+/* Separate Android-only live Marketplace handoff. Existing app/update control is untouched. */
+.kpm-marketplace-trigger{position:fixed;bottom:4rem;left:1rem;z-index:90;border:1px solid #2c684b;border-radius:999px;background:#174d33;color:#fff;font:650 .85rem system-ui;padding:.6rem .85rem;min-height:44px;box-shadow:0 2px 12px #0002}
+.kpm-marketplace-origin{font:600 .8rem/1.45 system-ui;color:#174d33;overflow-wrap:anywhere}
+.kpm-marketplace-dialog #kpm-marketplace-open{background:#174d33;color:#fff}
+.kpm-marketplace-trigger:focus-visible,.kpm-marketplace-dialog button:focus-visible{outline:3px solid #ca8c14;outline-offset:3px}

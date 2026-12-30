@@ -1,6 +1,6 @@
 {
-  "appId": "com.kpm.coconut",
-  "appName": "KPM",
+  "appId": "com.kpm.marketplace",
+  "appName": "KPM Marketplace",
   "webDir": "www",
   "server": { "androidScheme": "https" },
   "backgroundColor": "#fbf7ec"

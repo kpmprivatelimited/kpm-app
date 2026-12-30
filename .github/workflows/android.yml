@@ -1,7 +1,17 @@
-name: Build Android APK
+name: Build KPM Marketplace APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [marketplace-android-v2]
+    paths:
+      - "native/android/**"
+      - "app-update/**"
+      - "scripts/**"
+      - "capacitor.config.json"
+      - "package.json"
+      - ".github/workflows/android.yml"
+      - "android-shell/**"
 
 permissions:
   contents: read
@@ -24,14 +34,11 @@ jobs:
       - name: Prepare KPM branding and web assets
         run: |
           mkdir -p assets www
-          test -f "KPM logo.png"
-          cp "KPM logo.png" assets/icon.png
-          cp splash.png assets/splash.png
-          cp "KPM logo.png" icon.png
+          test -f android-shell/brand-icon.png
+          cp android-shell/brand-icon.png assets/icon.png
+          cp android-shell/splash.png assets/splash.png
           python3 scripts/prepare-android-web.py
-          if [ -f manifest.webmanifest ]; then cp manifest.webmanifest www/; fi
-          if [ -f sw.js ]; then cp sw.js www/; fi
-          cp "KPM logo.png" www/icon.png
+          cp android-shell/brand-icon.png www/icon.png
 
       - run: npm install
 
@@ -40,10 +47,6 @@ jobs:
 
       - name: Add scoped native update bridge
         run: python3 scripts/prepare-android-update.py
-
-      - name: Add microphone permissions for voice calls
-        run: |
-          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />#' android/app/src/main/AndroidManifest.xml
 
       - name: Generate Android assets
         run: npx capacitor-assets generate --android --iconBackgroundColor '#fbf7ec' --splashBackgroundColor '#fbf7ec'
@@ -135,6 +138,6 @@ jobs:
 
       - uses: actions/upload-artifact@v6
         with:
-          name: KPM-android-apk
+          name: KPM-marketplace-apk
           path: release-candidate/*
           if-no-files-found: error

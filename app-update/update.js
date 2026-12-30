@@ -11,7 +11,7 @@
   dialog.innerHTML='<h2 id="kpm-update-title">App updates</h2><p id="kpm-update-installed"></p><p id="kpm-update-status" role="status" aria-live="polite"></p><p id="kpm-update-details" hidden></p><div class="kpm-update-actions"><button type="button" id="kpm-update-check">Check for updates</button><button type="button" id="kpm-update-now" hidden>Update Now</button><button type="button" id="kpm-update-close">Close</button></div>';
   document.body.append(main,dialog);
   const get=id=>dialog.querySelector('#kpm-update-'+id),check=get('check'),now=get('now'),status=get('status'),installed=get('installed'),details=get('details');
-  let inFlight=false;
+  let inFlight=false,lastCheck=0;
   const showInstalled=i=>{installed.textContent=i?.versionName&&Number.isInteger(i.versionCode)?'Installed version '+i.versionName+' (build '+i.versionCode+')':'Installed version unavailable.';};
   const render=r=>{
     showInstalled(r.installed);
@@ -19,9 +19,11 @@
     now.hidden=r.state!=='available';details.hidden=now.hidden;
     if(!now.hidden){details.textContent='Available: '+r.available.versionName+' (build '+r.available.versionCode+'), '+(r.available.apkSize/1048576).toFixed(1)+' MB. You will download through your browser and approve installation normally.';}
     check.textContent=r.state==='retry'?'Retry':'Check for updates';
+    main.textContent=r.state==='available'?'Update available':'App updates';
+    main.setAttribute('aria-label',main.textContent);
   };
   async function refresh(){
-    if(inFlight)return;inFlight=true;check.disabled=true;now.hidden=true;details.hidden=true;status.textContent='Checking for a verified release…';
+    if(inFlight)return;inFlight=true;lastCheck=Date.now();check.disabled=true;now.hidden=true;details.hidden=true;status.textContent='Checking for a verified release…';
     try{render(await native.check());}catch{render({state:'retry',message:'Could not check for updates. Check your connection and try again.'});}
     finally{inFlight=false;check.disabled=false;}
   }
@@ -34,4 +36,6 @@
     finally{check.disabled=false;inFlight=false;}
   });
   get('close').addEventListener('click',()=>dialog.close());
+  refresh();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastCheck>=15*60*1000)refresh();});
 })();

@@ -15,14 +15,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  const page=await browser.newPage({viewport:{width:390,height:844}});
  await page.addInitScript(()=>{
    window.scenario='available';window.handoffs=0;
-   const installed={versionName:'1.0.2',versionCode:2,channel:'github-apk'};
+   const installed={versionName:'1.0.2',versionCode:2,channel:'marketplace-apk'};
    window.Capacitor={isNativePlatform:()=>true,getPlatform:()=> 'android',Plugins:{KpmUpdate:{
      installed:async()=>installed,
      check:async()=>{if(window.scenario==='throw')throw Error('offline'); const state=window.scenario;return {installed,state,message:state==='available'?'A newer verified release listing is available.':state==='current'?'This verified release is already installed.':state==='unsupported'?'Use Google Play for this installation.':'No verified update has been published.',...(state==='available'?{available:{versionCode:3,versionName:'1.0.3',apkSize:1048576}}:{})}},
      openVerifiedUpdate:async()=>{window.handoffs++;if(window.scenario==='expired')throw Error('expired');}
    }}};
  });
- await page.goto(url);await page.getByRole('button',{name:'App updates'}).click();
+ await page.goto(url);await page.getByRole('button',{name:'Update available'}).waitFor();n++;await page.getByRole('button',{name:'Update available'}).click();
  await page.getByRole('status').filter({hasText:'newer verified'}).waitFor();
  assert.match(await page.locator('#kpm-update-installed').textContent(),/1.0.2.*build 2/);n++;
  assert.equal(await page.getByRole('button',{name:'Update Now'}).isVisible(),true);n++;
