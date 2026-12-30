@@ -1,0 +1,154 @@
+name: KPM Marketplace approved release archive
+on:
+  workflow_dispatch:
+  push:
+    branches: [marketplace-android-v2]
+    paths:
+      - '.github/workflows/marketplace-approved-releases.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: kpm-marketplace-approved-releases
+  cancel-in-progress: false
+jobs:
+  device-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify install and in-place update on a disposable Android emulator when KVM is available
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -e /dev/kvm ]; then
+            echo "::warning::Hosted KVM unavailable; physical install still requires user test."
+            exit 0
+          fi
+          sudo chmod a+rw /dev/kvm
+          mkdir -p "$RUNNER_TEMP/old" "$RUNNER_TEMP/new"
+          gh run download 52670016425 --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/old"
+          gh run download 52677215073 --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/new"
+          echo "47acaaaff08c3aaa4d3d8c37427d653adbc0a2f515bf3900a4fdd8764d8f7e11  $RUNNER_TEMP/old/KPM-marketplace-release.apk" | sha256sum -c -
+          echo "26f9ca48c364bd27abecef66e919fb77118f13ac74a7bcb1890ff0b5d7721a60  $RUNNER_TEMP/new/KPM-marketplace-release.apk" | sha256sum -c -
+          sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          echo no | avdmanager create avd --force --name kpm-release-test --package "system-images;android-35;google_apis;x86_64" --device "pixel_2"
+          "$ANDROID_HOME/emulator/emulator" -avd kpm-release-test -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -no-metrics >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+          timeout 360 adb wait-for-device
+          for i in $(seq 1 120); do
+            [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82 || true
+          adb install "$RUNNER_TEMP/old/KPM-marketplace-release.apk"
+          adb shell dumpsys package com.kpm.marketplace | grep -F "versionCode=14"
+          before=$(adb shell dumpsys package com.kpm.marketplace | grep -m1 'firstInstallTime=' | tr -d '\r')
+          adb install -r "$RUNNER_TEMP/new/KPM-marketplace-release.apk"
+          adb shell dumpsys package com.kpm.marketplace | grep -F "versionCode=16"
+          after=$(adb shell dumpsys package com.kpm.marketplace | grep -m1 'firstInstallTime=' | tr -d '\r')
+          test -n "$before" && test "$before" = "$after"
+          adb shell am start -W -n com.kpm.marketplace/.MainActivity
+          for i in $(seq 1 40); do
+            if adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F 'com.kpm.marketplace/.KpmMarketplaceActivity'; then
+              echo "Verified actual in-place Android installation and internal Marketplace Activity launch."
+              exit 0
+            fi
+            sleep 2
+          done
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' || true
+          echo "::error::Expected in-app Marketplace Activity did not become foreground."
+          exit 1
+  publish:
+    needs: device-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify exact signed builds and publish approved version tags
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, subprocess, hashlib, os, re, time
+          repo=os.environ['GITHUB_REPOSITORY']; assert repo=='kpmprivatelimited/kpm-app'
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])/'marketplace-approved'; root.mkdir(exist_ok=True)
+          signer='c2a9c776b614372455aa7f65a1f7a20267338fec1cc1e2773c3230d1b1a5a870'
+          tools=pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
+          if not (tools/'apksigner').is_file(): subprocess.check_call(['sdkmanager','build-tools;35.0.0'])
+          plan=[
+           (13,52668226816,'d4eed28cb1eb412857b1bcf851db9c6168649dd5','f07c357eb64179cb736cfcc8a80776e9eca5dd24b1dfc68a099541d3cf3f5faf','ff8bef9aa06ddf540b44ac68d04874a0a371b4921671fcd1177ab4e0b1f08148',3477255,True),
+           (14,52670016425,'aeb222314d43192d128753cd71a007725ad39d21','47acaaaff08c3aaa4d3d8c37427d653adbc0a2f515bf3900a4fdd8764d8f7e11','1072e16c966c080088a53e4ef11e75a6c5f08e588c5ea34b1496f2405505366d',3477657,True),
+           (15,52676397241,'7cb81560ff8a550e0d1f5d0d8ef3d61e04e3354f','9cf945bee9eba93a5631828426f7254b388bba869280912989072def6faa4cf3','d6fb1892afca57662f0c5d83b22c93a836fc1c6e111c12fffa5cee9ddc7027f3',3419419,True),
+           (16,52677215073,'af624977454b916b150d9ed157d4fecedef7b1dc','26f9ca48c364bd27abecef66e919fb77118f13ac74a7bcb1890ff0b5d7721a60','6f30d2e50a92f23c1d125dff498e56d2cedf8d1aa5cba305354be4fea57260ea',3423285,False)]
+          def run(*args): return subprocess.check_output(args,text=True)
+          def command(*args): subprocess.check_call(args)
+          def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
+          def release(tag):
+           result=subprocess.run(['gh','api',f'repos/{repo}/releases/tags/{tag}'],text=True,capture_output=True)
+           if result.returncode==0:return json.loads(result.stdout)
+           if '404' in result.stderr:
+            matches=[x for x in json.loads(run('gh','api',f'repos/{repo}/releases?per_page=100')) if x['tag_name']==tag]
+            assert len(matches)<=1
+            return matches[0] if matches else None
+           raise RuntimeError('Release lookup failed; refuse publication')
+          def verify_release(r,tag,archive,apksha,metasha,size,published):
+           assert r['tag_name']==tag and r['prerelease']==archive and r['draft']!=published, 'Release type mismatch'
+           if published: assert r['immutable'] is True, 'Published release not immutable'
+           expected={'KPM-marketplace-release.apk':(apksha,size),'kpm-marketplace-update.json':(metasha,None)}
+           assert len(r['assets'])==2,'Unexpected asset count'
+           for x in r['assets']:
+            assert x['name'] in expected and x['state']=='uploaded'
+            digest,n=expected.pop(x['name']);assert x['digest']=='sha256:'+digest
+            assert n is None or x['size']==n
+            assert x['browser_download_url']==f'https://github.com/{repo}/releases/download/{tag}/{x["name"]}'
+           assert not expected
+          def tag_source(tag,sha):
+           ref=json.loads(run('gh','api',f'repos/{repo}/git/ref/tags/{tag}'))['object']
+           if ref['type']=='tag':ref=json.loads(run('gh','api',f'repos/{repo}/git/tags/{ref["sha"]}'))['object']
+           assert ref['type']=='commit' and ref['sha']==sha, 'Tag does not point at approved build commit'
+          for code,runid,source,apksha,metasha,size,archive in plan:
+           version=f'1.0.{code}';folder=root/str(code);folder.mkdir(exist_ok=True)
+           info=json.loads(run('gh','run','view',str(runid),'--repo',repo,'--json','headSha,conclusion,headBranch,event'))
+           assert info=={'headSha':source,'conclusion':'success','headBranch':'marketplace-android-v2','event':'push'}, 'Build run mismatch'
+           command('gh','run','download',str(runid),'--repo',repo,'--name','KPM-marketplace-apk','--dir',str(folder))
+           apk=folder/'KPM-marketplace-release.apk';meta=folder/'kpm-marketplace-update.json'
+           assert {p.name for p in folder.iterdir()}=={apk.name,meta.name}
+           assert apk.stat().st_size==size and sha(apk)==apksha and sha(meta)==metasha
+           m=json.loads(meta.read_text())
+           assert m['appId']=='com.kpm.marketplace' and m['channel']=='marketplace-apk'
+           assert m['versionName']==version and m['versionCode']==code and m['sourceCommit']==source
+           assert m['signingCertSha256']==signer and m['apkSha256']==apksha and m['apkSize']==size
+           assert m['releaseTag']==f'marketplace-v{version}' and m['apkName']==apk.name
+           assert m['apkUrl']==f'https://github.com/{repo}/releases/download/marketplace-v{version}/{apk.name}'
+           verified=run(str(tools/'apksigner'),'verify','--verbose','--print-certs',str(apk))
+           assert re.findall(r'^Number of signers:\s*(\d+)\s*$',verified,re.M)==['1']
+           assert re.findall(r'^Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9]{64})\s*$',verified,re.M)==[signer]
+           badging=run(str(tools/'aapt'),'dump','badging',str(apk))
+           assert f"package: name='com.kpm.marketplace' versionCode='{code}' versionName='{version}'" in badging
+           tag=f'marketplace-archive-v{version}' if archive else f'marketplace-v{version}'
+           r=release(tag)
+           if r is None:
+            notes=('Historical signed build, retained for version history only. Not a Marketplace automatic update.' if archive else 'Current Marketplace Android release. Live website inside app; native update Settings available after verified KPM login. Same signed package, in-place Android update; user confirmation required. Physical phone acceptance remains.')
+            notes+=f'\n\nSource commit: {source}\nBuild {runid}\nAPK SHA-256: {apksha}'
+            args=['gh','release','create',tag,str(apk),str(meta),'--repo',repo,'--target',source,'--draft','--title',f'KPM Marketplace {version} '+('archive' if archive else 'Android update'),'--notes',notes]
+            if archive:args+=['--prerelease']
+            command(*args)
+            r=release(tag);assert r is not None
+           if r['draft']:
+            assert r['target_commitish']==source, 'Draft points at wrong source'
+            verify_release(r,tag,archive,apksha,metasha,size,False)
+            command('gh','release','edit',tag,'--repo',repo,'--draft=false','--latest=false')
+            for _ in range(6):
+             r=release(tag)
+             if r and not r['draft'] and r.get('immutable') is True:break
+             time.sleep(3)
+           verify_release(r,tag,archive,apksha,metasha,size,True);tag_source(tag,source)
+           print(f'Verified immutable release {tag} from {source}, {apksha}')
+          PY

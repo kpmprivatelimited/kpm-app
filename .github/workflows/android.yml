@@ -10,7 +10,6 @@ on:
       - "scripts/**"
       - "capacitor.config.json"
       - "package.json"
-      - ".github/workflows/android.yml"
       - "android-shell/**"
 
 permissions:
@@ -141,3 +140,76 @@ jobs:
           name: KPM-marketplace-apk
           path: release-candidate/*
           if-no-files-found: error
+
+  archive:
+    needs: apk
+    if: github.ref == 'refs/heads/marketplace-android-v2'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Archive each verified signed candidate under its permanent version tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/marketplace"
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/marketplace"
+          python3 - <<'PY'
+          import os,pathlib,json,hashlib,re,subprocess,time
+          repo=os.environ['GITHUB_REPOSITORY'];assert repo=='kpmprivatelimited/kpm-app'
+          source=os.environ['GITHUB_SHA'];code=int(os.environ['GITHUB_RUN_NUMBER']);version=f'1.0.{code}'
+          folder=pathlib.Path(os.environ['RUNNER_TEMP'])/'marketplace';apk=folder/'KPM-marketplace-release.apk';meta=folder/'kpm-marketplace-update.json'
+          assert {x.name for x in folder.iterdir()}=={apk.name,meta.name}
+          def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+          pin='c2a9c776b614372455aa7f65a1f7a20267338fec1cc1e2773c3230d1b1a5a870'
+          m=json.loads(meta.read_text());apksha=digest(apk);metasha=digest(meta)
+          assert m['appId']=='com.kpm.marketplace' and m['channel']=='marketplace-apk'
+          assert m['sourceCommit']==source and m['versionCode']==code and m['versionName']==version
+          assert m['signingCertSha256']==pin and m['apkSha256']==apksha and m['apkSize']==apk.stat().st_size
+          assert m['releaseTag']==f'marketplace-v{version}' and m['apkName']==apk.name
+          assert m['apkUrl']==f'https://github.com/{repo}/releases/download/marketplace-v{version}/{apk.name}'
+          tools=pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
+          if not (tools/'apksigner').is_file():subprocess.check_call(['sdkmanager','build-tools;35.0.0'])
+          verify=subprocess.check_output([str(tools/'apksigner'),'verify','--verbose','--print-certs',str(apk)],text=True)
+          assert re.findall(r'^Number of signers:\s*(\d+)\s*$',verify,re.M)==['1']
+          assert re.findall(r'^Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9]{64})\s*$',verify,re.M)==[pin]
+          badging=subprocess.check_output([str(tools/'aapt'),'dump','badging',str(apk)],text=True)
+          assert f"package: name='com.kpm.marketplace' versionCode='{code}' versionName='{version}'" in badging
+          tag=f'marketplace-archive-v{version}'
+          def fetch():
+           r=subprocess.run(['gh','api',f'repos/{repo}/releases/tags/{tag}'],text=True,capture_output=True)
+           if r.returncode==0:return json.loads(r.stdout)
+           if '404' in r.stderr:
+            listing=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/releases?per_page=100'],text=True))
+            matches=[x for x in listing if x['tag_name']==tag];assert len(matches)<=1
+            return matches[0] if matches else None
+           raise RuntimeError('Release lookup failed')
+          def verify_release(r,published):
+           assert r['tag_name']==tag and r['prerelease'] is True and r['draft']!=published
+           if published:assert r['immutable'] is True
+           else:assert r['target_commitish']==source
+           expected={apk.name:apksha,meta.name:metasha}
+           assert len(r['assets'])==2
+           for a in r['assets']:assert a['state']=='uploaded' and a['digest']=='sha256:'+expected.pop(a['name'])
+           assert not expected
+          r=fetch()
+          if r is None:
+           notes=f'Verified signed candidate archive only. Not selected as an automatic native update. Source commit: {source}; workflow run {os.environ["GITHUB_RUN_ID"]}; APK SHA-256: {apksha}.'
+           subprocess.check_call(['gh','release','create',tag,str(apk),str(meta),'--repo',repo,'--target',source,'--draft','--prerelease','--title',f'KPM Marketplace {version} archive','--notes',notes])
+           r=fetch();assert r is not None
+          if r['draft']:
+           verify_release(r,False)
+           subprocess.check_call(['gh','release','edit',tag,'--repo',repo,'--draft=false','--latest=false'])
+           for _ in range(6):
+            r=fetch()
+            if r and not r['draft'] and r.get('immutable') is True:break
+            time.sleep(3)
+          verify_release(r,True)
+          ref=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/git/ref/tags/{tag}'],text=True))['object']
+          if ref['type']=='tag':ref=json.loads(subprocess.check_output(['gh','api',f'repos/{repo}/git/tags/{ref["sha"]}'],text=True))['object']
+          assert ref['type']=='commit' and ref['sha']==source
+          print(f'Verified immutable archive {tag}')
+          PY
