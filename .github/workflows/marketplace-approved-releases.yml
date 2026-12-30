@@ -109,16 +109,21 @@ jobs:
            badging=run(str(tools/'aapt'),'dump','badging',str(apk))
            assert f"package: name='com.kpm.marketplace' versionCode='{code}' versionName='{version}'" in badging
            tag=f'marketplace-archive-v{version}' if archive else f'marketplace-v{version}'
+           target=f'marketplace-release-source-v{version}'
+           # A pinned existing source branch is a GitHub-supported release target.
+           # The owner-created branch must still resolve to the independently verified source.
+           ref=json.loads(run('gh','api',f'repos/{repo}/git/ref/heads/{target}'))['object']
+           assert ref['type']=='commit' and ref['sha']==source, 'Release source branch changed'
            r=release(tag)
            if r is None:
             notes=('Historical signed build, retained for version history only. Not a Marketplace automatic update.' if archive else 'Current Marketplace Android release. Live website inside app; native update Settings available after verified KPM login. Same signed package, in-place Android update; OS confirmation required. Finish checkout, clear cart and pending payment before updates. Physical phone acceptance remains.')
             notes+=f'\n\nSource commit: {source}\nBuild {runid}\nAPK SHA-256: {apksha}'
-            args=['gh','release','create',tag,str(apk),str(meta),'--repo',repo,'--target',source,'--draft','--title',f'KPM Marketplace {version} '+('archive' if archive else 'Android update'),'--notes',notes]
+            args=['gh','release','create',tag,str(apk),str(meta),'--repo',repo,'--target',target,'--draft','--title',f'KPM Marketplace {version} '+('archive' if archive else 'Android update'),'--notes',notes]
             if archive:args+=['--prerelease']
             command(*args)
             r=release(tag);assert r is not None
            if r['draft']:
-            assert r['target_commitish']==source, 'Draft points at wrong source'
+            assert r['target_commitish'] in (source,target), 'Draft points at wrong source'
             verify_release(r,tag,archive,apksha,metasha,size,False)
             command('gh','release','edit',tag,'--repo',repo,'--draft=false','--latest=false')
             for _ in range(6):
