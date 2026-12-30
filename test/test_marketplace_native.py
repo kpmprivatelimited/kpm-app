@@ -2,9 +2,9 @@
 import pathlib, subprocess, tempfile, unittest
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 FILES={
-"androidx/browser/customtabs/CustomTabsIntent.java": """package androidx.browser.customtabs; import android.app.Activity; import android.content.Intent; import android.net.Uri; public class CustomTabsIntent { public static class Builder { public Builder setShowTitle(boolean x){return this;} public CustomTabsIntent build(){return new CustomTabsIntent();} } public void launchUrl(Activity a,Uri u){a.startActivity(new Intent(Intent.ACTION_VIEW,u).addCategory(Intent.CATEGORY_BROWSABLE));} }""",
+"com/kpm/marketplace/KpmMarketplaceActivity.java": "package com.kpm.marketplace; public class KpmMarketplaceActivity extends android.app.Activity {}",
 "android/net/Uri.java":'''package android.net; public class Uri { public final String value; private Uri(String x){value=x;} public static Uri parse(String x){return new Uri(x);} }''',
-"android/content/Intent.java":'''package android.content; import android.net.Uri; public class Intent { public static final String ACTION_VIEW="android.intent.action.VIEW",CATEGORY_BROWSABLE="android.intent.category.BROWSABLE"; public final String action; public final Uri uri; public String category; public boolean chooser; public Intent(String action,Uri uri){this.action=action;this.uri=uri;} public Intent addCategory(String x){category=x;return this;} public static Intent createChooser(Intent i,CharSequence name){i.chooser=true;return i;} }''',
+"android/content/Intent.java":'''package android.content; import android.net.Uri; public class Intent { public static final String ACTION_VIEW="android.intent.action.VIEW",CATEGORY_BROWSABLE="android.intent.category.BROWSABLE"; public final String action; public final Uri uri; public final Class<?> target; public String category; public boolean chooser; public Intent(String action,Uri uri){this.action=action;this.uri=uri;this.target=null;} public Intent(android.app.Activity a,Class<?> target){this.action=null;this.uri=null;this.target=target;} public Intent addCategory(String x){category=x;return this;} public static Intent createChooser(Intent i,CharSequence name){i.chooser=true;return i;} }''',
 "android/app/Activity.java":'''package android.app; import android.content.Intent; public class Activity { public boolean finishing,destroyed,fail; public Intent opened; public boolean isFinishing(){return finishing;} public boolean isDestroyed(){return destroyed;} public void runOnUiThread(Runnable r){r.run();} public void startActivity(Intent i){if(fail)throw new RuntimeException("no activity");opened=i;} }''',
 "android/webkit/WebView.java":'''package android.webkit; public class WebView { public String url="https://localhost/"; public String getUrl(){return url;} }''',
 "com/getcapacitor/Bridge.java":'''package com.getcapacitor; import android.webkit.WebView; public class Bridge { public WebView view=new WebView(); public WebView getWebView(){return view;} }''',
@@ -22,8 +22,8 @@ public final class MockMarketplaceNative {
   public static void main(String[] args){
     KpmMarketplacePlugin p=new KpmMarketplacePlugin();PluginCall c=new PluginCall(0);p.openMarketplace(c);
     expect(c.done&&!c.rejected);expect(!p.activity.opened.chooser);
-    expect("https://kpmprivatelimited.github.io/KPM-design/?shopping=1".equals(p.activity.opened.uri.value));
-    expect(Intent.ACTION_VIEW.equals(p.activity.opened.action));expect(Intent.CATEGORY_BROWSABLE.equals(p.activity.opened.category));
+    expect(p.activity.opened.target==KpmMarketplaceActivity.class);
+    expect(p.activity.opened.action==null);expect(p.activity.opened.uri==null);
     p.activity.opened=null;rejected(p,1);rejected(p,2);
     p.bridge.view.url="https://evil.test/";rejected(p,0);
     p.bridge.view.url="https://localhost/index.html?url=https://evil.test";rejected(p,0);

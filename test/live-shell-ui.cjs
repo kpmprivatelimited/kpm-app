@@ -10,7 +10,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),http=require('n
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.getByRole('button',{name:'Update available'}).waitFor();assert.ok(await page.evaluate(()=>window.checks>=1));
  await page.getByRole('button',{name:'Open KPM E-commerce'}).click();assert.equal(await page.evaluate(()=>window.launches),1);
- await page.getByText('Live Marketplace opened.').waitFor();
+ await page.getByText('Live Marketplace opened inside KPM.').waitFor();
  await page.getByRole('button',{name:'Update available'}).click();await page.getByRole('button',{name:'Update Now'}).waitFor();
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  console.log('6 new Android-shell UI assertions passed.');

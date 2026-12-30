@@ -8,10 +8,11 @@ class MarketplaceOverlay(unittest.TestCase):
    (self.root/folder).mkdir(parents=True,exist_ok=True)
   for f in ['prepare-android-web.py','prepare-android-update.py']:
    shutil.copyfile(ROOT/'scripts'/f,self.root/'scripts'/f)
-  for f in ['KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java']:
+  for f in ['KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java','KpmMarketplaceActivity.java','KpmUpdateFileProvider.java']:
    shutil.copyfile(ROOT/'native/android'/f,self.root/'native/android'/f)
   for f in ['update.js','update.css','live-shell.js']:
    shutil.copyfile(ROOT/'app-update'/f,self.root/'app-update'/f)
+  self.manifest=self.root/'android/app/src/main/AndroidManifest.xml'; self.manifest.write_text('<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application></application></manifest>')
   self.activity=self.root/'android/app/src/main/java/com/kpm/marketplace/MainActivity.java'
   self.activity.write_text('package com.kpm.marketplace;\nimport com.getcapacitor.BridgeActivity;\npublic class MainActivity extends BridgeActivity {}\n')
   for f in ['index.html','shell.css']: shutil.copyfile(ROOT/'android-shell'/f,self.root/'android-shell'/f)
@@ -35,11 +36,15 @@ class MarketplaceOverlay(unittest.TestCase):
   self.assertEqual(text.count('registerPlugin(KpmMarketplacePlugin.class);'),1)
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
   self.assertEqual(self.activity.read_text(),text)
-  for f in ['KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java']:
+  self.assertEqual(self.manifest.read_text().count('android:name=".KpmMarketplaceActivity"'),1)
+  self.assertIn('android:exported="false"',self.manifest.read_text())
+  self.assertIn('android.permission.REQUEST_INSTALL_PACKAGES',self.manifest.read_text())
+  self.assertIn('kpm-approved-update/',(self.root/'android/app/src/main/res/xml/kpm_update_paths.xml').read_text())
+  for f in ['KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java','KpmMarketplaceActivity.java','KpmUpdateFileProvider.java']:
    self.assertEqual((self.activity.parent/f).read_bytes(),(ROOT/'native/android'/f).read_bytes())
  def test_old_update_only_and_unexpected(self):
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
-  self.activity.write_text(self.activity.read_text().replace('        registerPlugin(KpmMarketplacePlugin.class);\n',''))
+  self.activity.write_text(self.activity.read_text().replace('        registerPlugin(KpmMarketplacePlugin.class);\n','').replace('        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));\n',''))
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
   self.assertIn('registerPlugin(KpmMarketplacePlugin.class)',self.activity.read_text())
   self.activity.write_text('public class MainActivity extends BridgeActivity { /* unknown */ }')

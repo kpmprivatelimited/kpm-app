@@ -1,12 +1,17 @@
 package com.kpm.marketplace;
 
 import android.content.Intent;
+import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -24,22 +29,24 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import static com.kpm.marketplace.KpmReleasePolicy.*;
 
-/** Fixed, read-only GitHub APK channel. No arbitrary URL or installer permission. */
+/** Fixed Marketplace channel; only verified same-signer APKs reach the Android installer. */
 @CapacitorPlugin(name = "KpmUpdate")
 public class KpmUpdatePlugin extends Plugin {
     private static final long TTL=120_000L;
     private String updateUrl=null;
+    private JSONObject updateMetadata=null;
+    private boolean downloading=false;
     private long updateDeadline=0;
     private boolean checking=false;
 
     @SuppressWarnings("deprecation")
-    private JSONObject info() throws Exception {
-        PackageManager pm=getContext().getPackageManager();
-        PackageInfo p=pm.getPackageInfo(getContext().getPackageName(),Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES);
+    private static JSONObject installedInfo(Context context) throws Exception {
+        PackageManager pm=context.getPackageManager();
+        PackageInfo p=pm.getPackageInfo(context.getPackageName(),Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES);
         require(ID.equals(p.packageName),"Unsupported application.");
         long code=Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;
         require(code>0&&code<=2100000000L&&p.versionName!=null,"Installed version unavailable.");
-        Signature[] cert=Build.VERSION.SDK_INT>=28?p.signingInfo.getApkContentsSigners():p.signatures;
+        Signature[] cert=Build.VERSION.SDK_INT>=28?(p.signingInfo==null?null:p.signingInfo.getApkContentsSigners()):p.signatures;
         require(cert!=null&&cert.length==1,"Unsupported application signing configuration.");
         String installer=Build.VERSION.SDK_INT>=30?pm.getInstallSourceInfo(p.packageName).getInstallingPackageName():pm.getInstallerPackageName(p.packageName);
         // Reject direct APK updates for Google Play-managed installations.
@@ -47,6 +54,7 @@ public class KpmUpdatePlugin extends Plugin {
         require(EXPECTED_SIGNER.equals(sha(cert[0].toByteArray())),"Unexpected installed signing identity.");
         return new JSONObject().put("appId",p.packageName).put("versionCode",code).put("versionName",p.versionName).put("signingCertSha256",sha(cert[0].toByteArray())).put("channel",channel);
     }
+    private JSONObject info() throws Exception {return installedInfo(getContext());}
     @PluginMethod public void installed(PluginCall call){
         try {call.resolve(new JSObject(info().toString()));}catch(Exception e){call.reject("Installed build information unavailable.");}
     }
@@ -78,7 +86,7 @@ public class KpmUpdatePlugin extends Plugin {
         }
         throw new Refused("Too many update redirects.");
     }
-    private JSONObject fetchUpdate(JSONObject installed) throws Exception {
+    private static synchronized JSONObject checkRelease(Context context,JSONObject installed) throws Exception {
         if(!CHANNEL.equals(str(installed,"channel")))return result(installed,"unsupported","Use Google Play for this installation. No direct APK updates.");
         JSONArray releases=new JSONArray();boolean complete=false;
         for(int page=1;page<=5;page++){
@@ -91,17 +99,28 @@ public class KpmUpdatePlugin extends Plugin {
         JSONObject release=marketplaceRelease(releases);
         String tag=str(release,"tag_name");
         byte[] bytes=read(new URL(url(tag,MANIFEST)),true,16384);
-        long previous=getContext().getSharedPreferences("kpm-update-metadata",0).getLong("highestVerifiedCode",0);
+        long previous=context.getSharedPreferences("kpm-update-metadata",0).getLong("highestVerifiedCode",0);
         JSONObject verified=validate(installed,release,bytes,previous);
         if("available".equals(str(verified,"state"))){
             long code=integer(verified.getJSONObject("available"),"versionCode");
-            getContext().getSharedPreferences("kpm-update-metadata",0).edit().putLong("highestVerifiedCode",code).apply();
-            synchronized(this){updateUrl=url(tag,APK);updateDeadline=SystemClock.elapsedRealtime()+TTL;}
+            context.getSharedPreferences("kpm-update-metadata",0).edit().putLong("highestVerifiedCode",code).apply();
+        }
+        return verified;
+    }
+    static boolean nativeUpdateAvailable(Context context) {
+        try{return "available".equals(str(checkRelease(context,installedInfo(context)),"state"));}catch(Exception e){return false;}
+    }
+    private JSONObject fetchUpdate(JSONObject installed) throws Exception {
+        JSONObject verified=checkRelease(getContext(),installed);
+        if("available".equals(str(verified,"state"))){
+            JSONObject available=verified.getJSONObject("available");
+            String tag="marketplace-v"+str(available,"versionName");
+            synchronized(this){updateUrl=url(tag,APK);updateMetadata=available;updateDeadline=SystemClock.elapsedRealtime()+TTL;}
         }
         return verified;
     }
     @PluginMethod public void check(PluginCall call){
-        synchronized(this){if(checking){call.reject("Update check already running.");return;}checking=true;updateUrl=null;updateDeadline=0;}
+        synchronized(this){if(checking||downloading){call.reject("Update already running.");return;}checking=true;updateUrl=null;updateMetadata=null;updateDeadline=0;}
         new Thread(()->{
             JSONObject installed=null;
             try {installed=info();call.resolve(new JSObject(fetchUpdate(installed).toString()));}
@@ -110,17 +129,82 @@ public class KpmUpdatePlugin extends Plugin {
             finally{synchronized(this){checking=false;}}
         },"kpm-release-check").start();
     }
+    private File downloadVerified(String target,JSONObject meta) throws Exception {
+        long expected=integer(meta,"apkSize");String hash=str(meta,"apkSha256");
+        require(expected>0&&expected<=500_000_000&&validHash(hash),"Invalid APK metadata.");
+        File dir=new File(getContext().getCacheDir(),"kpm-approved-update");
+        require(dir.isDirectory()||dir.mkdirs(),"Update storage unavailable.");
+        File apk=File.createTempFile("kpm-update-",".apk",dir);
+        boolean accepted=false;
+        try{
+            URL u=new URL(target);
+            for(int i=0;i<3;i++){
+                safeUrl(u,i==0?"github.com":"release-assets.githubusercontent.com");
+                HttpsURLConnection c=(HttpsURLConnection)u.openConnection();
+                try{
+                    c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);
+                    c.setRequestProperty("Accept","application/octet-stream");
+                    c.setRequestProperty("User-Agent","KPM-Android-Update/1");
+                    int status=c.getResponseCode();
+                    if(status==301||status==302||status==303||status==307||status==308){
+                        String loc=c.getHeaderField("Location");require(loc!=null,"Missing APK redirect.");u=new URL(u,loc);continue;
+                    }
+                    require(status==200,"Update download unavailable.");
+                    long reported=c.getContentLengthLong();require(reported<0||reported==expected,"APK length mismatch.");
+                    MessageDigest digest=MessageDigest.getInstance("SHA-256");long n=0;
+                    try(InputStream in=c.getInputStream();FileOutputStream out=new FileOutputStream(apk)){
+                        byte[] buf=new byte[32768];int count;while((count=in.read(buf))!=-1){n+=count;require(n<=expected,"APK exceeds verified size.");digest.update(buf,0,count);out.write(buf,0,count);}
+                        out.getFD().sync();
+                    }
+                    StringBuilder got=new StringBuilder();for(byte b:digest.digest())got.append(String.format(Locale.ROOT,"%02x",b&0xff));
+                    require(n==expected&&hash.equals(got.toString()),"APK SHA-256 mismatch.");
+                    verifyArchive(apk,meta);accepted=true;return apk;
+                }finally{c.disconnect();}
+            }
+            throw new Refused("Too many update redirects.");
+        }finally{if(!accepted)apk.delete();}
+    }
+
+    @SuppressWarnings("deprecation")
+    private void verifyArchive(File apk,JSONObject meta) throws Exception {
+        PackageManager pm=getContext().getPackageManager();
+        PackageInfo a=pm.getPackageArchiveInfo(apk.getAbsolutePath(),Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES);
+        require(a!=null&&ID.equals(a.packageName),"Wrong application in update.");
+        long version=Build.VERSION.SDK_INT>=28?a.getLongVersionCode():a.versionCode;
+        require(version==integer(meta,"versionCode")&&str(meta,"versionName").equals(a.versionName)&&version>integer(info(),"versionCode"),"Invalid update version.");
+        Signature[] cert=Build.VERSION.SDK_INT>=28?(a.signingInfo==null?null:a.signingInfo.getApkContentsSigners()):a.signatures;
+        require(cert!=null&&cert.length==1&&EXPECTED_SIGNER.equals(sha(cert[0].toByteArray())),"APK signing certificate mismatch.");
+    }
+
     @PluginMethod public void openVerifiedUpdate(PluginCall call){
-        final String target;
+        final String target;final JSONObject meta;
         synchronized(this){
-            if(checking||updateUrl==null||SystemClock.elapsedRealtime()>updateDeadline){call.reject("Check for updates again before downloading.");return;}
-            target=updateUrl;updateUrl=null;updateDeadline=0;
+            if(checking||downloading||updateUrl==null||updateMetadata==null||SystemClock.elapsedRealtime()>updateDeadline){call.reject("Check for updates again before installing.");return;}
+            target=updateUrl;meta=updateMetadata;updateUrl=null;updateMetadata=null;updateDeadline=0;downloading=true;
         }
-        try {require(CHANNEL.equals(str(info(),"channel")),"APK update not available for this channel.");getActivity().runOnUiThread(()->{
+        new Thread(()->{
+            File apk=null;
             try{
-                Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(target));intent.addCategory(Intent.CATEGORY_BROWSABLE);
-                getActivity().startActivity(intent);call.resolve();
-            }catch(Exception e){call.reject("No browser is available.");}
-        });}catch(Exception e){call.reject("Update channel unavailable.");}
+                require(CHANNEL.equals(str(info(),"channel")),"APK update not available for this channel.");
+                if(Build.VERSION.SDK_INT>=26&&!getContext().getPackageManager().canRequestPackageInstalls()){
+                    synchronized(this){downloading=false;}
+                    getActivity().runOnUiThread(()->{
+                        try{Intent settings=new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+ID));getActivity().startActivity(settings);call.resolve(new JSObject().put("state","permission"));}
+                        catch(Exception e){call.reject("Android update permission is unavailable.");}
+                    });return;
+                }
+                apk=downloadVerified(target,meta);
+                final File approved=apk;
+                getActivity().runOnUiThread(()->{
+                    try{
+                        require(CHANNEL.equals(str(info(),"channel"))&&integer(meta,"versionCode")>integer(info(),"versionCode"),"Update no longer applicable.");
+                        Uri content=FileProvider.getUriForFile(getContext(),ID+".kpmupdates",approved);
+                        Intent installer=new Intent(Intent.ACTION_VIEW).setDataAndType(content,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        getActivity().startActivity(installer);call.resolve(new JSObject().put("state","installer"));
+                    }catch(Exception e){approved.delete();call.reject("Android installer could not be opened.");}
+                    finally{synchronized(this){downloading=false;}}
+                });
+            }catch(Exception e){if(apk!=null)apk.delete();synchronized(this){downloading=false;}call.reject("Could not verify or install this update. Check again.");}
+        },"kpm-approved-apk-download").start();
     }
 }

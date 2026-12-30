@@ -17,7 +17,7 @@
     showInstalled(r.installed);
     status.textContent=r.message||'Unable to verify update.';
     now.hidden=r.state!=='available';details.hidden=now.hidden;
-    if(!now.hidden){details.textContent='Available: '+r.available.versionName+' (build '+r.available.versionCode+'), '+(r.available.apkSize/1048576).toFixed(1)+' MB. You will download through your browser and approve installation normally.';}
+    if(!now.hidden){details.textContent='Available: '+r.available.versionName+' (build '+r.available.versionCode+'), '+(r.available.apkSize/1048576).toFixed(1)+' MB. Download in KPM and confirm the in-place update in Android.';}
     check.textContent=r.state==='retry'?'Retry':'Check for updates';
     main.textContent=r.state==='available'?'Update available':'App updates';
     main.setAttribute('aria-label',main.textContent);
@@ -31,8 +31,9 @@
   check.addEventListener('click',refresh);
   now.addEventListener('click',async()=>{
     if(inFlight)return;now.hidden=true;details.hidden=true;check.disabled=true;inFlight=true;
-    try{await native.openVerifiedUpdate();status.textContent='Browser opened. Download and approve the Android installation. The app has not been updated yet.';}
-    catch{status.textContent='Update link expired or unavailable. Check again before downloading.';}
+    status.textContent='Downloading and verifying the signed update…';
+    try{const result=await native.openVerifiedUpdate();status.textContent=result?.state==='permission'?'Allow updates from KPM in Android settings, return here, then check again.':'Verified update ready. Confirm the Android update. The app has not been updated yet.';}
+    catch{status.textContent='Update expired or could not be verified. Check again.';}
     finally{check.disabled=false;inFlight=false;}
   });
   get('close').addEventListener('click',()=>dialog.close());

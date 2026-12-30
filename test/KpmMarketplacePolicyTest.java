@@ -33,6 +33,13 @@ public final class KpmMarketplacePolicyTest {
         reject("https://localhost/", 1);
         reject("https://localhost/", 2);
         reject("https://localhost/", -1);
+        for(String url:new String[]{"https://kpmprivatelimited.github.io/KPM-design/","https://kpmprivatelimited.github.io/KPM-design/customer/#tab-documents","https://kpmprivatelimited.github.io/KPM-design/admin/?login-view=superadmin"})check(KpmMarketplacePolicy.isTrustedSite(url),"trusted project path");
+        for(String url:new String[]{"http://kpmprivatelimited.github.io/KPM-design/","https://kpmprivatelimited.github.io/other/","https://kpmprivatelimited.github.io/KPM-design/../other/","https://kpmprivatelimited.github.io/KPM-design/%2e%2e/other/","https://kpmprivatelimited.github.io.evil.test/KPM-design/","https://evil.test@kpmprivatelimited.github.io/KPM-design/","https://kpmprivatelimited.github.io:444/KPM-design/","file:///KPM-design/","javascript:alert(1)","https://kpmprivatelimited.github.io/KPM-design-evil/"})check(!KpmMarketplacePolicy.isTrustedSite(url),"blocked unsafe path");
+        check(KpmMarketplacePolicy.isTrustedBlob("blob:https://kpmprivatelimited.github.io/12345678-1234-1234-1234-123456789abc"),"trusted document blob");
+        check(!KpmMarketplacePolicy.isTrustedBlob("blob:https://evil.test/12345678-1234-1234-1234-123456789abc"),"blocked foreign blob");
+        check(KpmMarketplacePolicy.isExternalAction("upi://pay?pa=example@upi&am=1.00"),"explicit UPI external action");
+        check(!KpmMarketplacePolicy.isExternalAction("intent://evil/#Intent;end"),"arbitrary intent denied");
+        check("application/octet-stream".equals(KpmMarketplacePolicy.safeMime("text/html")),"unsafe MIME treated as file");
         System.out.println(checks+" Java Marketplace fixed-route/origin assertions passed.");
     }
 }

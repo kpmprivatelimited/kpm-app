@@ -13,22 +13,38 @@ update_only="""public class MainActivity extends BridgeActivity {
     }
 }"""
 both=update_only.replace('        registerPlugin(KpmUpdatePlugin.class);','        registerPlugin(KpmUpdatePlugin.class);\n        registerPlugin(KpmMarketplacePlugin.class);')
-if s.count(both)==1:
-    pass
-elif s.count(update_only)==1:
-    activity.write_text(s.replace(update_only,both))
-elif s.count(base)==1:
-    activity.write_text(s.replace(base,both))
-else:
-    raise SystemExit('MainActivity differs from reviewed generated template; review before overlay.')
-for file in ('KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java'):
+final=both.replace('        super.onCreate(savedInstanceState);','        super.onCreate(savedInstanceState);\n        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));')
+if s.count(final)==1: pass
+elif s.count(both)==1: activity.write_text(s.replace(both,final))
+elif s.count(update_only)==1: activity.write_text(s.replace(update_only,final))
+elif s.count(base)==1: activity.write_text(s.replace(base,final))
+else: raise SystemExit('MainActivity differs from reviewed generated template; review before overlay.')
+for file in ('KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java','KpmMarketplaceActivity.java','KpmUpdateFileProvider.java'):
     shutil.copyfile(root/'native/android'/file,java/file)
-
-# Generated Android build dependency, narrow browser tab interface only.
-gradle=root/'android/app/build.gradle'
-if gradle.is_file():
-    text=gradle.read_text(); marker='dependencies {'
-    line='    implementation "androidx.browser:browser:1.8.0"'
-    if line not in text:
-        if text.count(marker)!=1:raise SystemExit('Review generated dependency block')
-        gradle.write_text(text.replace(marker,marker+'\n'+line,1))
+manifest=root/'android/app/src/main/AndroidManifest.xml'
+if not manifest.is_file(): raise SystemExit('Android manifest is required.')
+xml=manifest.read_text()
+application='''        <activity android:name=".KpmMarketplaceActivity" android:exported="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <provider android:name=".KpmUpdateFileProvider" android:authorities="${applicationId}.kpmupdates" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/kpm_update_paths" />
+        </provider>
+'''
+if 'android:name=".KpmMarketplaceActivity"' not in xml:
+    if xml.count('</application>')!=1:raise SystemExit('Review generated manifest application')
+    xml=xml.replace('</application>',application+'    </application>',1)
+for permission in ('android.permission.RECORD_AUDIO','android.permission.CAMERA','android.permission.REQUEST_INSTALL_PACKAGES'):
+    if f'android:name="{permission}"' not in xml:
+        if xml.count('</manifest>')!=1:raise SystemExit('Review generated manifest permissions')
+        xml=xml.replace('</manifest>',f'    <uses-permission android:name="{permission}" />\n</manifest>',1)
+# Optional call camera/mic do not exclude devices without hardware.
+for feature in ('android.hardware.camera','android.hardware.microphone'):
+    if f'android:name="{feature}"' not in xml:
+        xml=xml.replace('</manifest>',f'    <uses-feature android:name="{feature}" android:required="false" />\n</manifest>',1)
+if 'android:usesCleartextTraffic=' in xml:
+    if 'android:usesCleartextTraffic="false"' not in xml:raise SystemExit('Unexpected cleartext permission')
+else:
+    xml=xml.replace('<application','<application android:usesCleartextTraffic="false"',1)
+manifest.write_text(xml)
+resource=root/'android/app/src/main/res/xml/kpm_update_paths.xml'
+resource.parent.mkdir(parents=True,exist_ok=True)
+resource.write_text('<paths xmlns:android="http://schemas.android.com/apk/res/android"><cache-path name="approved_update" path="kpm-approved-update/" /></paths>\n')
