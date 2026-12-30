@@ -13,7 +13,7 @@ public final class KpmMarketplacePolicyTest {
         } catch (IllegalArgumentException expected) { checks++; }
     }
     public static void main(String[] args) {
-        final String expected = "https://kpmprivatelimited.github.io/KPM-design/";
+        final String expected = "https://kpmprivatelimited.github.io/KPM-design/?shopping=1";
         for (String page : new String[]{
             "https://localhost", "https://localhost/", "https://localhost/index.html",
             "https://localhost:443/#account", "https://localhost/#cart", "https://localhost/index.html#https://evil.test"
@@ -27,7 +27,7 @@ public final class KpmMarketplacePolicyTest {
             "https://localhost@evil.test/", "https://localhost:444/", "https://127.0.0.1/",
             "https://localhost/other.html", "https://localhost/%69ndex.html",
             "https://localhost/index.html?url=https://evil.test", "https://localhost/../index.html",
-            "https://kpmprivatelimited.github.io/KPM-design/", "https://localhost\\evil.test/",
+            "https://kpmprivatelimited.github.io/KPM-design/?shopping=1", "https://localhost\\evil.test/",
             "https://localhost//", "https://localhost:0/", "https://localhost/?token=secret"
         }) reject(page, 0);
         reject("https://localhost/", 1);

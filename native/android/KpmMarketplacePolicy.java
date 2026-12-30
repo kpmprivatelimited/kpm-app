@@ -8,7 +8,7 @@ import java.net.URI;
  */
 public final class KpmMarketplacePolicy {
     private KpmMarketplacePolicy() {}
-    public static final String MARKETPLACE_URL = "https://kpmprivatelimited.github.io/KPM-design/";
+    public static final String MARKETPLACE_URL = "https://kpmprivatelimited.github.io/KPM-design/?shopping=1";
 
     // The existing bundled Android HTML uses https://localhost and hash navigation.
     // No remote site, alternate port, encoded path, query, userinfo or other local file is accepted.

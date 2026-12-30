@@ -80,8 +80,15 @@ public class KpmUpdatePlugin extends Plugin {
     }
     private JSONObject fetchUpdate(JSONObject installed) throws Exception {
         if(!CHANNEL.equals(str(installed,"channel")))return result(installed,"unsupported","Use Google Play for this installation. No direct APK updates.");
-        JSONObject release=new JSONObject(new String(read(new URL(LATEST),false,2_000_000),StandardCharsets.UTF_8));
-        select(release);
+        JSONArray releases=new JSONArray();boolean complete=false;
+        for(int page=1;page<=5;page++){
+            JSONArray batch=new JSONArray(new String(read(new URL(RELEASES+page),false,2_000_000),StandardCharsets.UTF_8));
+            require(batch.length()<=30,"Unexpected release page size.");
+            for(int i=0;i<batch.length();i++)releases.put(batch.getJSONObject(i));
+            if(batch.length()<30){complete=true;break;}
+        }
+        require(complete,"Marketplace release listing too large; try again after release review.");
+        JSONObject release=marketplaceRelease(releases);
         String tag=str(release,"tag_name");
         byte[] bytes=read(new URL(url(tag,MANIFEST)),true,16384);
         long previous=getContext().getSharedPreferences("kpm-update-metadata",0).getLong("highestVerifiedCode",0);

@@ -22,7 +22,7 @@ public final class MockMarketplaceNative {
   public static void main(String[] args){
     KpmMarketplacePlugin p=new KpmMarketplacePlugin();PluginCall c=new PluginCall(0);p.openMarketplace(c);
     expect(c.done&&!c.rejected);expect(!p.activity.opened.chooser);
-    expect("https://kpmprivatelimited.github.io/KPM-design/".equals(p.activity.opened.uri.value));
+    expect("https://kpmprivatelimited.github.io/KPM-design/?shopping=1".equals(p.activity.opened.uri.value));
     expect(Intent.ACTION_VIEW.equals(p.activity.opened.action));expect(Intent.CATEGORY_BROWSABLE.equals(p.activity.opened.category));
     p.activity.opened=null;rejected(p,1);rejected(p,2);
     p.bridge.view.url="https://evil.test/";rejected(p,0);

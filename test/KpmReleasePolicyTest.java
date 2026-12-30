@@ -43,6 +43,15 @@ public class KpmReleasePolicyTest {
     denied("conflicting installed version",()->validate(installed(3).put("versionName","different"),r,bytes(m),0));
     denied("duplicate APK",()->{JSONObject bad=new JSONObject(r.toString());bad.getJSONArray("assets").put(bad.getJSONArray("assets").getJSONObject(1));validate(i,bad,bytes(m),0);});
     for(String k:new String[]{"digest","browser_download_url","state"})denied("metadata "+k,()->{JSONObject bad=new JSONObject(r.toString());bad.getJSONArray("assets").getJSONObject(1).put(k,"unverified");validate(i,bad,bytes(m),0);});
+    JSONObject legacy=new JSONObject().put("tag_name","v99.0.1").put("draft",false).put("prerelease",false).put("immutable",false);
+    JSONObject newer=release(manifest(9)),older=release(manifest(3));
+    JSONObject draft=release(manifest(20)).put("draft",true),preview=release(manifest(21)).put("prerelease",true);
+    check(marketplaceRelease(new JSONArray().put(legacy).put(older).put(draft).put(newer).put(preview)).getString("tag_name").equals("marketplace-v1.0.9"),"highest channel regardless of other release");
+    denied("legacy only",()->marketplaceRelease(new JSONArray().put(legacy)));
+    denied("highest mutable",()->marketplaceRelease(new JSONArray().put(older).put(new JSONObject(newer.toString()).put("immutable",false))));
+    denied("highest missing assets",()->marketplaceRelease(new JSONArray().put(older).put(new JSONObject(newer.toString()).put("assets",new JSONArray()))));
+    denied("duplicate highest",()->marketplaceRelease(new JSONArray().put(newer).put(newer)));
+    denied("invalid Marketplace tag",()->marketplaceRelease(new JSONArray().put(older).put(new JSONObject(newer.toString()).put("tag_name","marketplace-v1.0.0009"))));
     System.out.println(n+" Java release-policy assertions passed.");
   }
 }

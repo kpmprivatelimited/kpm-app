@@ -8,7 +8,7 @@ import org.json.JSONObject;
 final class KpmReleasePolicy {
     static final String ID="com.kpm.marketplace", CHANNEL="marketplace-apk";
     static final String REPO="kpmprivatelimited/kpm-app";
-    static final String LATEST="https://api.github.com/repos/"+REPO+"/releases/latest";
+    static final String RELEASES="https://api.github.com/repos/"+REPO+"/releases?per_page=30&page=";
     static final String MANIFEST="kpm-marketplace-update.json", APK="KPM-marketplace-release.apk";
     static final String EXPECTED_SIGNER="c2a9c776b614372455aa7f65a1f7a20267338fec1cc1e2773c3230d1b1a5a870";
     static class Refused extends Exception { Refused(String s){super(s);} }
@@ -35,6 +35,26 @@ final class KpmReleasePolicy {
     }
     static JSONObject result(JSONObject installed,String state,String message) throws Exception {
         return new JSONObject().put("installed",installed).put("state",state).put("message",message);
+    }
+
+    /** Repository-wide latest may be Windows/legacy. Choose only the highest
+     * stable Marketplace channel, then validate its immutable assets. */
+    static JSONObject marketplaceRelease(JSONArray releases) throws Exception {
+        long highest=0;JSONObject chosen=null;
+        for(int i=0;i<releases.length();i++){
+            JSONObject r=releases.getJSONObject(i);String tag=r.optString("tag_name");
+            if(!tag.startsWith("marketplace-v"))continue;
+            if(flag(r,"draft",true)||flag(r,"prerelease",true))continue;
+            require(flag(r,"draft",false)&&flag(r,"prerelease",false),"Untrusted Marketplace release status.");
+            require(tag.matches("marketplace-v1\\.0\\.[1-9][0-9]{0,9}"),"Invalid Marketplace release tag.");
+            long code=Long.parseLong(tag.substring("marketplace-v1.0.".length()));
+            require(code<=2100000000L,"Invalid Marketplace version.");
+            require(code!=highest,"Duplicate Marketplace release version.");
+            if(code>highest){highest=code;chosen=r;}
+        }
+        require(chosen!=null,"No verified Marketplace update has been published.");
+        select(chosen); // refuses highest mutable, wrong-origin, or missing assets; no downgrade fallback.
+        return chosen;
     }
 
     static JSONObject[] select(JSONObject release) throws Exception {
