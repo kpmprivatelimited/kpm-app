@@ -32,7 +32,7 @@ class MarketplaceOverlay(unittest.TestCase):
  def test_idempotent_activity_overlay(self):
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
   text=self.activity.read_text()
-  self.assertEqual(text.count('registerPlugin(KpmUpdatePlugin.class);'),1)
+  self.assertEqual(text.count('registerPlugin(KpmUpdatePlugin.class);'),0)
   self.assertEqual(text.count('registerPlugin(KpmMarketplacePlugin.class);'),1)
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
   self.assertEqual(self.activity.read_text(),text)
@@ -44,7 +44,7 @@ class MarketplaceOverlay(unittest.TestCase):
    self.assertEqual((self.activity.parent/f).read_bytes(),(ROOT/'native/android'/f).read_bytes())
  def test_old_update_only_and_unexpected(self):
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
-  self.activity.write_text(self.activity.read_text().replace('        registerPlugin(KpmMarketplacePlugin.class);\n','').replace('        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));\n',''))
+  self.activity.write_text(self.activity.read_text().replace('        registerPlugin(KpmMarketplacePlugin.class);\n','        registerPlugin(KpmUpdatePlugin.class);\n').replace('        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));\n',''))
   self.assertEqual(self.execute('prepare-android-update.py').returncode,0)
   self.assertIn('registerPlugin(KpmMarketplacePlugin.class)',self.activity.read_text())
   self.activity.write_text('public class MainActivity extends BridgeActivity { /* unknown */ }')

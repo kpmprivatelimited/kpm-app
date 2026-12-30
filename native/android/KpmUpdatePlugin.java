@@ -40,7 +40,7 @@ public class KpmUpdatePlugin extends Plugin {
     private boolean checking=false;
 
     @SuppressWarnings("deprecation")
-    private static JSONObject installedInfo(Context context) throws Exception {
+    static JSONObject installedInfo(Context context) throws Exception {
         PackageManager pm=context.getPackageManager();
         PackageInfo p=pm.getPackageInfo(context.getPackageName(),Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES);
         require(ID.equals(p.packageName),"Unsupported application.");
@@ -86,7 +86,7 @@ public class KpmUpdatePlugin extends Plugin {
         }
         throw new Refused("Too many update redirects.");
     }
-    private static synchronized JSONObject checkRelease(Context context,JSONObject installed) throws Exception {
+    static synchronized JSONObject checkRelease(Context context,JSONObject installed) throws Exception {
         if(!CHANNEL.equals(str(installed,"channel")))return result(installed,"unsupported","Use Google Play for this installation. No direct APK updates.");
         JSONArray releases=new JSONArray();boolean complete=false;
         for(int page=1;page<=5;page++){
@@ -129,10 +129,10 @@ public class KpmUpdatePlugin extends Plugin {
             finally{synchronized(this){checking=false;}}
         },"kpm-release-check").start();
     }
-    private File downloadVerified(String target,JSONObject meta) throws Exception {
+    static File downloadVerified(Context context,String target,JSONObject meta) throws Exception {
         long expected=integer(meta,"apkSize");String hash=str(meta,"apkSha256");
         require(expected>0&&expected<=500_000_000&&validHash(hash),"Invalid APK metadata.");
-        File dir=new File(getContext().getCacheDir(),"kpm-approved-update");
+        File dir=new File(context.getCacheDir(),"kpm-approved-update");
         require(dir.isDirectory()||dir.mkdirs(),"Update storage unavailable.");
         File apk=File.createTempFile("kpm-update-",".apk",dir);
         boolean accepted=false;
@@ -158,7 +158,7 @@ public class KpmUpdatePlugin extends Plugin {
                     }
                     StringBuilder got=new StringBuilder();for(byte b:digest.digest())got.append(String.format(Locale.ROOT,"%02x",b&0xff));
                     require(n==expected&&hash.equals(got.toString()),"APK SHA-256 mismatch.");
-                    verifyArchive(apk,meta);accepted=true;return apk;
+                    verifyArchive(context,apk,meta);accepted=true;return apk;
                 }finally{c.disconnect();}
             }
             throw new Refused("Too many update redirects.");
@@ -166,12 +166,12 @@ public class KpmUpdatePlugin extends Plugin {
     }
 
     @SuppressWarnings("deprecation")
-    private void verifyArchive(File apk,JSONObject meta) throws Exception {
-        PackageManager pm=getContext().getPackageManager();
+    private static void verifyArchive(Context context,File apk,JSONObject meta) throws Exception {
+        PackageManager pm=context.getPackageManager();
         PackageInfo a=pm.getPackageArchiveInfo(apk.getAbsolutePath(),Build.VERSION.SDK_INT>=28?PackageManager.GET_SIGNING_CERTIFICATES:PackageManager.GET_SIGNATURES);
         require(a!=null&&ID.equals(a.packageName),"Wrong application in update.");
         long version=Build.VERSION.SDK_INT>=28?a.getLongVersionCode():a.versionCode;
-        require(version==integer(meta,"versionCode")&&str(meta,"versionName").equals(a.versionName)&&version>integer(info(),"versionCode"),"Invalid update version.");
+        require(version==integer(meta,"versionCode")&&str(meta,"versionName").equals(a.versionName)&&version>integer(installedInfo(context),"versionCode"),"Invalid update version.");
         Signature[] cert=Build.VERSION.SDK_INT>=28?(a.signingInfo==null?null:a.signingInfo.getApkContentsSigners()):a.signatures;
         require(cert!=null&&cert.length==1&&EXPECTED_SIGNER.equals(sha(cert[0].toByteArray())),"APK signing certificate mismatch.");
     }
@@ -193,7 +193,7 @@ public class KpmUpdatePlugin extends Plugin {
                         catch(Exception e){call.reject("Android update permission is unavailable.");}
                     });return;
                 }
-                apk=downloadVerified(target,meta);
+                apk=downloadVerified(getContext(),target,meta);
                 final File approved=apk;
                 getActivity().runOnUiThread(()->{
                     try{

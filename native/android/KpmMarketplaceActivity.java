@@ -12,6 +12,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import java.io.File;
 import android.util.Base64;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -43,8 +46,11 @@ public final class KpmMarketplaceActivity extends Activity {
     private WebView web;
     private ProgressBar progress;
     private TextView notice;
-    private Button updateButton;
-    private long lastUpdateCheck=-1;
+    private Button settingsButton;
+    private boolean sessionValidated=false, sessionChecking=false, settingsBusy=false, resumed=false;
+    private long lastUpdateCheck=-1,lastSessionCheck=-1;
+    private final Runnable sessionWatch=()->checkSessionVisibility();
+    private interface SessionCallback {void accept(boolean verified);}
     private ValueCallback<Uri[]> picker;
     private PermissionRequest mediaRequest;
     private byte[] pendingDownload;
@@ -62,7 +68,7 @@ public final class KpmMarketplaceActivity extends Activity {
         LinearLayout top=new LinearLayout(this);top.setGravity(android.view.Gravity.CENTER_VERTICAL);top.setBackgroundColor(Color.rgb(18,67,49));
         Button back=control("‹",()->goBack());back.setContentDescription("Back");top.addView(back);
         TextView title=new TextView(this);title.setText("KPM");title.setTextSize(18);title.setTextColor(Color.WHITE);title.setTypeface(null,android.graphics.Typeface.BOLD);top.addView(title,new LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f));
-        top.addView(control("Refresh",()->reload()));updateButton=control("App updates",()->finish());top.addView(updateButton);
+        top.addView(control("Refresh",()->reload()));settingsButton=control("Settings",()->openSettings());settingsButton.setVisibility(android.view.View.GONE);top.addView(settingsButton);
         root.addView(top,new LinearLayout.LayoutParams(-1,-2));
         progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);root.addView(progress,new LinearLayout.LayoutParams(-1,dp(3)));
         notice=new TextView(this);notice.setPadding(dp(12),dp(8),dp(12),dp(8));notice.setTextColor(Color.rgb(30,62,42));notice.setVisibility(android.view.View.GONE);root.addView(notice);
@@ -81,6 +87,7 @@ public final class KpmMarketplaceActivity extends Activity {
             }
             @SuppressWarnings("deprecation") @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return handleNavigation(url);}
             @Override public void onPageStarted(WebView v,String url,android.graphics.Bitmap favicon){
+                hideSettings();lastSessionCheck=-1;
                 if(!KpmMarketplacePolicy.isTrustedSite(url)){v.stopLoading();show("This page cannot be opened inside KPM. Use Back or Refresh.");return;}
                 show("");
             }
@@ -108,15 +115,100 @@ public final class KpmMarketplaceActivity extends Activity {
         web.loadUrl(KpmMarketplacePolicy.MARKETPLACE_URL);
     }
     @Override protected void onResume(){
-        super.onResume();
-        long now=android.os.SystemClock.elapsedRealtime();
-        if(lastUpdateCheck<0||now-lastUpdateCheck>=15*60*1000L){
-            lastUpdateCheck=now;
+        super.onResume();resumed=true;handler.removeCallbacks(sessionWatch);handler.post(sessionWatch);
+    }
+    @Override protected void onPause(){resumed=false;handler.removeCallbacks(sessionWatch);super.onPause();}
+    private void hideSettings(){sessionValidated=false;if(settingsButton!=null)settingsButton.setVisibility(android.view.View.GONE);}
+    private void checkSessionVisibility(){
+        if(!resumed||web==null||isFinishing())return;
+        // The root storefront does not expose KPMAuth. No Settings or native
+        // update check before the verified login inside a protected portal.
+        String origin=web.getUrl();
+        if(!KpmMarketplacePolicy.isTrustedSite(origin)){hideSettings();handler.postDelayed(sessionWatch,1500);return;}
+        web.evaluateJavascript("Boolean(window.KPMAuth?.getUser?.()&&!document.getElementById('kpm-login-gate'))",raw->{
+            if(!resumed||web==null)return;
+            if(!"true".equals(raw)||!origin.equals(web.getUrl())){if(sessionValidated)lastSessionCheck=-1;hideSettings();}
+            else{
+                long now=android.os.SystemClock.elapsedRealtime();
+                if(!sessionChecking&&(lastSessionCheck<0||now-lastSessionCheck>=60_000L)){
+                    lastSessionCheck=now;sessionChecking=true;
+                    verifySession(ok->{sessionChecking=false;if(!ok){hideSettings();return;}
+                        sessionValidated=true;settingsButton.setVisibility(android.view.View.VISIBLE);
+                        if(lastUpdateCheck<0||now-lastUpdateCheck>=15*60*1000L){
+                            lastUpdateCheck=now;
+                            new Thread(()->{boolean available=KpmUpdatePlugin.nativeUpdateAvailable(getApplicationContext());runOnUiThread(()->{if(sessionValidated&&!isFinishing())settingsButton.setText(available?"Settings • Update":"Settings");});},"kpm-settings-update-check").start();
+                        }
+                    });
+                }
+            }
+            handler.postDelayed(sessionWatch,1500);
+        });
+    }
+    // Use the existing website's authenticated /me request in its own origin.
+    // Only a Boolean result leaves that WebView: no token, account details or
+    // JavaScript object bridge is exposed to the native update service.
+    private void verifySession(SessionCallback callback){
+        if(web==null||!KpmMarketplacePolicy.isTrustedSite(web.getUrl())){callback.accept(false);return;}
+        String origin=web.getUrl(),key="__kpmCheck_"+java.util.UUID.randomUUID().toString().replace("-","");
+        String script="(()=>{const k="+JSONObject.quote(key)+";window[k]=null;(async()=>{const a=window.KPMAuth,u=a?.getUser?.();if(!u||document.getElementById('kpm-login-gate'))return false;const r=await a.request('/api/auth/account/me',{method:'GET',cache:'no-store'});if(!r.ok)return false;const j=await r.json(),v=a.getUser();return Boolean(j.user?.id===u.id&&j.user?.role===u.role&&v?.id===u.id&&v?.role===u.role&&!document.getElementById('kpm-login-gate'))})().then(x=>window[k]=x===true).catch(()=>window[k]=false)})()";
+        web.evaluateJavascript(script,x->pollSession(origin,key,0,callback));
+    }
+    private void pollSession(String origin,String key,int n,SessionCallback callback){
+        if(web==null||isFinishing()||!origin.equals(web.getUrl())||n>100){callback.accept(false);return;}
+        web.evaluateJavascript("window["+JSONObject.quote(key)+"]??null",raw->{
+            if(web==null||!origin.equals(web.getUrl())){callback.accept(false);return;}
+            if(raw==null||"null".equals(raw)){handler.postDelayed(()->pollSession(origin,key,n+1,callback),150);return;}
+            web.evaluateJavascript("delete window["+JSONObject.quote(key)+"]",null);callback.accept("true".equals(raw));
+        });
+    }
+    private void openSettings(){
+        if(!sessionValidated||settingsBusy)return;
+        settingsBusy=true;verifySession(ok->{
+            if(!ok){settingsBusy=false;hideSettings();show("Sign in again to open Settings.");return;}
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Settings • App update").setMessage("Checking the verified KPM release…")
+                .setNegativeButton("Close",(d,w)->settingsBusy=false).setOnCancelListener(d->settingsBusy=false).setPositiveButton("Update Now",null).create();
+            dialog.show();dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
             new Thread(()->{
-                boolean available=KpmUpdatePlugin.nativeUpdateAvailable(getApplicationContext());
-                runOnUiThread(()->{if(!isFinishing()&&!isDestroyed()&&updateButton!=null)updateButton.setText(available?"Update available":"App updates");});
-            },"kpm-native-update-badge").start();
-        }
+                JSONObject result=null;try{result=KpmUpdatePlugin.checkRelease(getApplicationContext(),KpmUpdatePlugin.installedInfo(getApplicationContext()));}catch(Exception ignored){}
+                final JSONObject verified=result;
+                runOnUiThread(()->{if(!dialog.isShowing()||isFinishing())return;
+                    String message="No verified native update available. Website content stays live.";
+                    try{if(verified!=null)message="Installed: "+verified.getJSONObject("installed").getString("versionName")+"\n"+verified.getString("message");}catch(Exception ignored){}
+                    dialog.setMessage(message);
+                    if(verified!=null&&"available".equals(verified.optString("state"))){
+                        JSONObject meta=verified.optJSONObject("available");
+                        if(meta!=null){dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{dialog.dismiss();beginUpdate(meta);});}
+                    }
+                });
+            },"kpm-settings-release").start();
+        });
+    }
+    private void beginUpdate(JSONObject meta){
+        verifySession(ok->{
+            if(!ok){settingsBusy=false;hideSettings();show("Sign in again before updating.");return;}
+            if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+                settingsBusy=false;
+                new AlertDialog.Builder(this).setTitle("Allow in-app Android updates?").setMessage("Android requires one-time permission to install KPM's signed updates. Return to Settings after allowing it.")
+                    .setNegativeButton("Cancel",null).setPositiveButton("Android Settings",(d,w)->{try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+KpmReleasePolicy.ID)));}catch(Exception e){show("Android update permission unavailable.");}}).show();return;
+            }
+            AlertDialog progressDialog=new AlertDialog.Builder(this).setTitle("Updating KPM").setMessage("Downloading and verifying the signed APK…").setCancelable(false).create();progressDialog.show();
+            new Thread(()->{
+                File apk=null;try{
+                    String target=KpmReleasePolicy.url("marketplace-v"+meta.getString("versionName"),KpmReleasePolicy.APK);
+                    apk=KpmUpdatePlugin.downloadVerified(getApplicationContext(),target,meta);final File approved=apk;
+                    runOnUiThread(()->verifySession(stillSignedIn->{
+                        progressDialog.dismiss();settingsBusy=false;
+                        if(!stillSignedIn){approved.delete();hideSettings();show("Sign in again before updating.");return;}
+                        try{
+                            long installed=KpmReleasePolicy.integer(KpmUpdatePlugin.installedInfo(getApplicationContext()),"versionCode");
+                            if(meta.getLong("versionCode")<=installed)throw new Exception();
+                            Uri content=FileProvider.getUriForFile(this,KpmReleasePolicy.ID+".kpmupdates",approved);
+                            startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(content,"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                        }catch(Exception e){approved.delete();show("Android could not open this verified update.");}
+                    }));
+                }catch(Exception e){if(apk!=null)apk.delete();runOnUiThread(()->{progressDialog.dismiss();settingsBusy=false;show("Could not verify the update. Try again in Settings.");});}
+            },"kpm-settings-download").start();
+        });
     }
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private Button control(String label,Runnable action){Button b=new Button(this);b.setText(label);b.setTextSize(12);b.setTextColor(Color.WHITE);b.setBackgroundColor(Color.TRANSPARENT);b.setMinWidth(0);b.setMinimumWidth(0);b.setPadding(dp(10),0,dp(10),0);b.setOnClickListener(v->action.run());return b;}

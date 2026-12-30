@@ -13,7 +13,7 @@ update_only="""public class MainActivity extends BridgeActivity {
     }
 }"""
 both=update_only.replace('        registerPlugin(KpmUpdatePlugin.class);','        registerPlugin(KpmUpdatePlugin.class);\n        registerPlugin(KpmMarketplacePlugin.class);')
-final=both.replace('        super.onCreate(savedInstanceState);','        super.onCreate(savedInstanceState);\n        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));')
+final=both.replace('        registerPlugin(KpmUpdatePlugin.class);\n','').replace('        super.onCreate(savedInstanceState);','        super.onCreate(savedInstanceState);\n        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));')
 if s.count(final)==1: pass
 elif s.count(both)==1: activity.write_text(s.replace(both,final))
 elif s.count(update_only)==1: activity.write_text(s.replace(update_only,final))
