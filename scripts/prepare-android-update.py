@@ -13,12 +13,25 @@ update_only="""public class MainActivity extends BridgeActivity {
     }
 }"""
 both=update_only.replace('        registerPlugin(KpmUpdatePlugin.class);','        registerPlugin(KpmUpdatePlugin.class);\n        registerPlugin(KpmMarketplacePlugin.class);')
-final=both.replace('        registerPlugin(KpmUpdatePlugin.class);\n','').replace('        super.onCreate(savedInstanceState);','        super.onCreate(savedInstanceState);\n        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));')
+previous=both.replace('        registerPlugin(KpmUpdatePlugin.class);\n','').replace('        super.onCreate(savedInstanceState);','        super.onCreate(savedInstanceState);\n        if (savedInstanceState == null) startActivity(new android.content.Intent(this, KpmMarketplaceActivity.class));')
+# A launcher trampoline only: do not initialize a local Capacitor WebView or
+# keep a welcome page in the Back stack. The private activity owns live UI.
+final="""public class MainActivity extends android.app.Activity {
+    @Override public void onCreate(android.os.Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        android.content.Intent marketplace = new android.content.Intent(this, KpmMarketplaceActivity.class);
+        marketplace.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(marketplace);
+        finish();
+    }
+}"""
 if s.count(final)==1: pass
-elif s.count(both)==1: activity.write_text(s.replace(both,final))
-elif s.count(update_only)==1: activity.write_text(s.replace(update_only,final))
-elif s.count(base)==1: activity.write_text(s.replace(base,final))
-else: raise SystemExit('MainActivity differs from reviewed generated template; review before overlay.')
+else:
+    for old in (previous,both,update_only,base):
+        if s.count(old)==1:
+            activity.write_text(s.replace(old,final).replace('import com.getcapacitor.BridgeActivity;\n',''))
+            break
+    else: raise SystemExit('MainActivity differs from reviewed generated template; review before overlay.')
 for file in ('KpmUpdatePlugin.java','KpmReleasePolicy.java','KpmMarketplacePlugin.java','KpmMarketplacePolicy.java','KpmMarketplaceActivity.java','KpmUpdateFileProvider.java'):
     shutil.copyfile(root/'native/android'/file,java/file)
 manifest=root/'android/app/src/main/AndroidManifest.xml'
