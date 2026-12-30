@@ -40,6 +40,11 @@ public final class KpmMarketplacePolicyTest {
         check(KpmMarketplacePolicy.isExternalAction("upi://pay?pa=example@upi&am=1.00"),"explicit UPI external action");
         check(!KpmMarketplacePolicy.isExternalAction("intent://evil/#Intent;end"),"arbitrary intent denied");
         check("application/octet-stream".equals(KpmMarketplacePolicy.safeMime("text/html")),"unsafe MIME treated as file");
+        check(KpmMarketplacePolicy.isIdleAccountSurface("https://kpmprivatelimited.github.io/KPM-design/customer/#tab-profile"),"idle customer profile");
+        check(KpmMarketplacePolicy.isIdleAccountSurface("https://kpmprivatelimited.github.io/KPM-design/admin/#tab-settings"),"idle admin settings");
+        check(!KpmMarketplacePolicy.isAccountSurface("https://kpmprivatelimited.github.io/KPM-design/customer/checkout/"),"checkout never settings");
+        check(!KpmMarketplacePolicy.isIdleAccountSurface("https://kpmprivatelimited.github.io/KPM-design/admin/#tab-payments"),"payment tab not idle");
+        check(!KpmMarketplacePolicy.isIdleAccountSurface("https://kpmprivatelimited.github.io/KPM-design/customer/#tab-orders"),"orders tab not idle");
         System.out.println(checks+" Java Marketplace fixed-route/origin assertions passed.");
     }
 }

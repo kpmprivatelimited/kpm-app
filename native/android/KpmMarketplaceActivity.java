@@ -124,7 +124,7 @@ public final class KpmMarketplaceActivity extends Activity {
         // The root storefront does not expose KPMAuth. No Settings or native
         // update check before the verified login inside a protected portal.
         String origin=web.getUrl();
-        if(!KpmMarketplacePolicy.isTrustedSite(origin)){hideSettings();handler.postDelayed(sessionWatch,1500);return;}
+        if(!KpmMarketplacePolicy.isAccountSurface(origin)){hideSettings();handler.postDelayed(sessionWatch,1500);return;}
         web.evaluateJavascript("Boolean(window.KPMAuth?.getUser?.()&&!document.getElementById('kpm-login-gate'))",raw->{
             if(!resumed||web==null)return;
             if(!"true".equals(raw)||!origin.equals(web.getUrl())){if(sessionValidated)lastSessionCheck=-1;hideSettings();}
@@ -183,9 +183,21 @@ public final class KpmMarketplaceActivity extends Activity {
             },"kpm-settings-release").start();
         });
     }
-    private void beginUpdate(JSONObject meta){
+    // Updating restarts the WebView and may lose ephemeral cart/checkout state.
+    // Never install on checkout/payment/order pages, or when an order request,
+    // pending UPI locator or cart still exists. We do not copy or clear them.
+    private void verifyIdleSession(SessionCallback callback){
+        if(web==null||!KpmMarketplacePolicy.isIdleAccountSurface(web.getUrl())){callback.accept(false);return;}
+        final String origin=web.getUrl();
         verifySession(ok->{
-            if(!ok){settingsBusy=false;hideSettings();show("Sign in again before updating.");return;}
+            if(!ok||web==null||!origin.equals(web.getUrl())){callback.accept(false);return;}
+            String idleScript="(()=>{try{const cart=JSON.parse(sessionStorage.getItem('kpm-bag')||'[]');if(!Array.isArray(cart)||cart.length>0)return false;for(let i=0;i<sessionStorage.length;i++){const k=sessionStorage.key(i);if(k&&(k.startsWith('kpm-pending-')||k.startsWith('kpm-order-request-'))&&sessionStorage.getItem(k))return false}return true}catch{return false}})()";
+            web.evaluateJavascript(idleScript,raw->callback.accept(web!=null&&origin.equals(web.getUrl())&&"true".equals(raw)));
+        });
+    }
+    private void beginUpdate(JSONObject meta){
+        verifyIdleSession(ok->{
+            if(!ok){settingsBusy=false;show("Finish any pending order or cart, then return to your signed-in overview or Settings to update. Do not pay twice.");return;}
             if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
                 settingsBusy=false;
                 new AlertDialog.Builder(this).setTitle("Allow in-app Android updates?").setMessage("Android requires one-time permission to install KPM's signed updates. Return to Settings after allowing it.")
@@ -196,9 +208,9 @@ public final class KpmMarketplaceActivity extends Activity {
                 File apk=null;try{
                     String target=KpmReleasePolicy.url("marketplace-v"+meta.getString("versionName"),KpmReleasePolicy.APK);
                     apk=KpmUpdatePlugin.downloadVerified(getApplicationContext(),target,meta);final File approved=apk;
-                    runOnUiThread(()->verifySession(stillSignedIn->{
+                    runOnUiThread(()->verifyIdleSession(stillSignedIn->{
                         progressDialog.dismiss();settingsBusy=false;
-                        if(!stillSignedIn){approved.delete();hideSettings();show("Sign in again before updating.");return;}
+                        if(!stillSignedIn){approved.delete();show("Update deferred. Finish the current cart or order and return to your account.");return;}
                         try{
                             long installed=KpmReleasePolicy.integer(KpmUpdatePlugin.installedInfo(getApplicationContext()),"versionCode");
                             if(meta.getLong("versionCode")<=installed)throw new Exception();

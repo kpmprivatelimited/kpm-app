@@ -151,6 +151,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Archive each verified signed candidate under its permanent version tag
         shell: bash
         run: |
@@ -158,7 +162,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/marketplace"
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name KPM-marketplace-apk --dir "$RUNNER_TEMP/marketplace"
           python3 - <<'PY'
-          import os,pathlib,json,hashlib,re,subprocess,time
+          import os,pathlib,json,hashlib,re,subprocess,time,urllib.request,zipfile
           repo=os.environ['GITHUB_REPOSITORY'];assert repo=='kpmprivatelimited/kpm-app'
           source=os.environ['GITHUB_SHA'];code=int(os.environ['GITHUB_RUN_NUMBER']);version=f'1.0.{code}'
           folder=pathlib.Path(os.environ['RUNNER_TEMP'])/'marketplace';apk=folder/'KPM-marketplace-release.apk';meta=folder/'kpm-marketplace-update.json'
@@ -171,8 +175,13 @@ jobs:
           assert m['signingCertSha256']==pin and m['apkSha256']==apksha and m['apkSize']==apk.stat().st_size
           assert m['releaseTag']==f'marketplace-v{version}' and m['apkName']==apk.name
           assert m['apkUrl']==f'https://github.com/{repo}/releases/download/marketplace-v{version}/{apk.name}'
-          tools=pathlib.Path(os.environ['ANDROID_HOME'])/'build-tools'/'35.0.0'
-          if not (tools/'apksigner').is_file():subprocess.check_call(['sdkmanager','build-tools;35.0.0'])
+          tools=pathlib.Path(os.environ.get('ANDROID_HOME','/usr/local/lib/android/sdk'))/'build-tools'/'35.0.0'
+          if not (tools/'apksigner').is_file():
+           # Official Android build-tools archive, pinned to the independently verified SHA256.
+           sdk=pathlib.Path(os.environ['RUNNER_TEMP'])/'android-verify-tools';sdk.mkdir(exist_ok=True)
+           pack=sdk/'build-tools.zip';urllib.request.urlretrieve('https://dl.google.com/android/repository/build-tools_r35_linux.zip',pack)
+           assert digest(pack)=='bd3a4966912eb8b30ed0d00b0cda6b6543b949d5ffe00bea54c04c81e1561d88'
+           command=['unzip','-q',str(pack),'-d',str(sdk)];subprocess.check_call(command);tools=sdk/'android-15'
           verify=subprocess.check_output([str(tools/'apksigner'),'verify','--verbose','--print-certs',str(apk)],text=True)
           assert re.findall(r'^Number of signers:\s*(\d+)\s*$',verify,re.M)==['1']
           assert re.findall(r'^Signer #\d+ certificate SHA-256 digest:\s*([a-fA-F0-9]{64})\s*$',verify,re.M)==[pin]

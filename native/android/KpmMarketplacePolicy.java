@@ -43,6 +43,14 @@ public final class KpmMarketplacePolicy {
             return true;
         }catch(Exception e){return false;}
     }
+    public static boolean isAccountSurface(String raw){
+        if(!isTrustedSite(raw))return false;
+        try{String path=new URI(raw).getPath();return path.matches("/KPM-design/(customer|partner|admin)(/|/index\\.html)?");}catch(Exception e){return false;}
+    }
+    public static boolean isIdleAccountSurface(String raw){
+        if(!isAccountSurface(raw))return false;
+        try{String fragment=new URI(raw).getFragment();return fragment==null||fragment.isEmpty()||fragment.matches("(tab-)?(overview|profile|dashboard|settings)");}catch(Exception e){return false;}
+    }
     public static boolean isTrustedOrigin(String raw){return "https://kpmprivatelimited.github.io".equals(raw)||"https://kpmprivatelimited.github.io/".equals(raw);}
     public static boolean isTrustedBlob(String raw){
         if(raw==null||raw.length()>2048||!raw.startsWith("blob:"))return false;

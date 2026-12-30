@@ -32,9 +32,19 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=r
   else assert.ok(['no-auth','login-gate','missing-user'].includes(fixture));
   await page.close();
  }
+ const idle=source.match(/String idleScript=("(?:[^"\\]|\\.)*");/);assert.ok(idle);
+ const idleJs=JSON.parse(idle[1]);
+ for(const fixture of ['idle','cart','pending-payment','order-request','malformed']){
+  const p=await browser.newPage();
+  // sessionStorage needs a real origin; route a local synthetic document.
+  await p.route('https://fixture.invalid/**',r=>r.fulfill({body:'<html><body>fixture</body></html>',contentType:'text/html'}));
+  await p.goto('https://fixture.invalid/');
+  await p.evaluate(f=>{if(f==='cart')sessionStorage.setItem('kpm-bag','[{}]');if(f==='pending-payment')sessionStorage.setItem('kpm-pending-fixture','{}');if(f==='order-request')sessionStorage.setItem('kpm-order-request-fixture','id');if(f==='malformed')sessionStorage.setItem('kpm-bag','bad-json');},fixture);
+  assert.equal(await p.evaluate(idleJs),fixture==='idle',fixture);assertions++;await p.close();
+ }
  // Structural guards: no exported update UI, no remote native bridge.
  assert.ok(source.includes('settingsButton.setVisibility(android.view.View.GONE)'));
- assert.ok(source.includes('verifySession(stillSignedIn->'));
+ assert.ok(source.includes('verifyIdleSession(stillSignedIn->'));
  assert.ok(!source.includes('addJavascriptInterface('));
  assert.ok(!fs.readFileSync('android-shell/index.html','utf8').includes('app-update/update.js'));
  assertions+=4;
